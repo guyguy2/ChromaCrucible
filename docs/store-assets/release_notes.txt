@@ -1,0 +1,6 @@
+Initial release of Chroma Crucible (1.0.0):
+- 8 looping multi-tier Realms of Aetheris with live RGB ChromaRevealShader repainting and Malakor's Zenith boss finale
+- Modern Touch (1.0x) and Classic Bounce (1.5x) difficulty presets
+- 7-slot Upgrade Bar, 1-tap Tincta SWOOP, Chromatic Harvest Bonus Waves, and Sanctuary Lab Mastery Seals
+- Par Medal Time-Attack, 3-Realm Alchemist Sprint, Left-Handed HUD, and local High Scores Hall
+- 100% offline and ad-free

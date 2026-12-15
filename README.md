@@ -29,6 +29,7 @@ Run local CI (after committing):
 /Users/guy/dev/android/cicd/scripts/local-ci.sh --app chromacrucible
 ```
 
-## License
+## Privacy & License
 
-Licensed under the [MIT](LICENSE) License.
+- **Privacy Policy:** [https://guyguy2.github.io/ChromaCrucible/privacy.html](https://guyguy2.github.io/ChromaCrucible/privacy.html) (100% offline, zero data collection, zero ads)
+- **License:** Licensed under the [MIT](LICENSE) License.
