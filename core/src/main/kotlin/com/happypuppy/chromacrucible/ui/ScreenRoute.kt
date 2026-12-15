@@ -1,0 +1,228 @@
+package com.happypuppy.chromacrucible.ui
+
+import com.happypuppy.chromacrucible.platform.SafeAreaInsets
+import kotlin.math.max
+import kotlin.math.min
+
+enum class ScreenRoute {
+    SPLASH,
+    TITLE,
+    PLAY_SETUP,
+    PLAYING,
+    PAUSED,
+    CONFIRM_RESTART,
+    CONFIRM_MAIN_MENU,
+    SANCTUARY_LAB,
+    LEVEL_COMPLETE,
+    GAME_OVER,
+    CAMPAIGN_VICTORY,
+    HIGH_SCORES,
+    CONFIRM_RESET_SCORES,
+    SETTINGS,
+    ABOUT,
+}
+
+data class RectBounds(
+    val x: Float,
+    val y: Float,
+    val w: Float,
+    val h: Float,
+) {
+    fun contains(px: Float, py: Float): Boolean =
+        px >= x && px <= x + w && py >= y && py <= y + h
+}
+
+data class CircleBounds(
+    val cx: Float,
+    val cy: Float,
+    val radius: Float,
+) {
+    fun contains(px: Float, py: Float): Boolean {
+        val dx = px - cx
+        val dy = py - cy
+        return dx * dx + dy * dy <= radius * radius
+    }
+}
+
+data class UiViewportFrame(
+    val leftX: Float,
+    val bottomY: Float,
+    val worldW: Float,
+    val worldH: Float,
+    val safeLeft: Float,
+    val safeTop: Float,
+    val safeRight: Float,
+    val safeBottom: Float,
+    val minTouchWorld: Float,
+) {
+    val contentLeft: Float get() = leftX + safeLeft
+    val contentRight: Float get() = leftX + worldW - safeRight
+    val contentBottom: Float get() = bottomY + safeBottom
+    val contentTop: Float get() = bottomY + worldH - safeTop
+    val contentWidth: Float get() = max(120f, contentRight - contentLeft)
+    val contentHeight: Float get() = max(120f, contentTop - contentBottom)
+    val centerX: Float get() = leftX + worldW * 0.5f
+    val centerY: Float get() = bottomY + worldH * 0.5f
+}
+
+data class GameplayControlGeometry(
+    val hudBar: RectBounds,
+    val pauseButton: RectBounds,
+    val stickCenterX: Float,
+    val stickCenterY: Float,
+    val stickBaseRadius: Float,
+    val stickKnobRadius: Float,
+    val leftZoneMaxX: Float,
+    val leftZoneMinX: Float,
+    val leftZoneMaxY: Float,
+    val swoopPad: CircleBounds,
+    val fireOrBlastPad: CircleBounds,
+    val secondaryBlastPad: CircleBounds?,
+    val claimPad: CircleBounds,
+)
+
+object UiLayoutCalculator {
+    const val BASE_WORLD_W = 960f
+    const val BASE_WORLD_H = 540f
+    const val STANDARD_CARD_MAX_W = 420f
+    const val SETTINGS_CARD_MAX_W = 840f
+    const val CARD_MAX_H = 460f
+    const val TOUCH_FLOOR_DP = 48f
+
+    fun computeFrame(
+        uiWorldW: Float,
+        uiWorldH: Float,
+        cameraPosX: Float,
+        cameraPosY: Float,
+        safePx: SafeAreaInsets,
+        screenW: Float,
+        screenH: Float,
+        gdxUnitsPerDp: Float,
+    ): UiViewportFrame {
+        val leftX = cameraPosX - uiWorldW * 0.5f
+        val bottomY = cameraPosY - uiWorldH * 0.5f
+        val sx = if (screenW > 0f) uiWorldW / screenW else 1f
+        val sy = if (screenH > 0f) uiWorldH / screenH else 1f
+        val scaleToWorld = (sx + sy) * 0.5f
+        val minTouchWorld = (TOUCH_FLOOR_DP * gdxUnitsPerDp * scaleToWorld).coerceAtLeast(48f)
+
+        return UiViewportFrame(
+            leftX = leftX,
+            bottomY = bottomY,
+            worldW = uiWorldW,
+            worldH = uiWorldH,
+            safeLeft = (safePx.left * sx).coerceAtLeast(10f),
+            safeTop = (safePx.top * sy).coerceAtLeast(8f),
+            safeRight = (safePx.right * sx).coerceAtLeast(10f),
+            safeBottom = (safePx.bottom * sy).coerceAtLeast(8f),
+            minTouchWorld = minTouchWorld,
+        )
+    }
+
+    fun standardModalCard(frame: UiViewportFrame, desiredW: Float = 420f, desiredH: Float = 380f): RectBounds {
+        val w = min(STANDARD_CARD_MAX_W, min(desiredW, frame.contentWidth - 24f)).coerceAtLeast(280f)
+        val h = min(CARD_MAX_H, min(desiredH, frame.contentHeight - 20f)).coerceAtLeast(220f)
+        return RectBounds(
+            x = frame.centerX - w * 0.5f,
+            y = frame.centerY - h * 0.5f,
+            w = w,
+            h = h,
+        )
+    }
+
+    fun settingsModalCard(frame: UiViewportFrame): RectBounds {
+        val w = min(SETTINGS_CARD_MAX_W, frame.contentWidth - 24f).coerceAtLeast(320f)
+        val h = min(CARD_MAX_H, frame.contentHeight - 16f).coerceAtLeast(280f)
+        return RectBounds(
+            x = frame.centerX - w * 0.5f,
+            y = frame.centerY - h * 0.5f,
+            w = w,
+            h = h,
+        )
+    }
+
+    fun computeGameplayControls(
+        frame: UiViewportFrame,
+        leftHandedHud: Boolean,
+        autoFireEnabled: Boolean,
+    ): GameplayControlGeometry {
+        val minTouch = frame.minTouchWorld
+        val hudH = max(62f, minTouch + 12f)
+        val hudBar = RectBounds(
+            x = frame.contentLeft,
+            y = frame.contentTop - hudH,
+            w = frame.contentWidth,
+            h = hudH,
+        )
+
+        val pauseSize = max(48f, minTouch)
+        val pauseButton = RectBounds(
+            x = if (leftHandedHud) hudBar.x + 8f else hudBar.x + hudBar.w - pauseSize - 8f,
+            y = hudBar.y + (hudBar.h - pauseSize) * 0.5f,
+            w = pauseSize,
+            h = pauseSize,
+        )
+
+        val minPadDiameter = max(84f, minTouch + 8f)
+        val primaryRadius = max(46f, minPadDiameter * 0.5f)
+        val claimRadius = max(42f, max(48f, minTouch) * 0.5f)
+        val blastSmallRadius = max(36f, max(48f, minTouch) * 0.5f)
+
+        val marginX = 24f
+        val marginY = 24f
+        val stickBaseRadius = 66f
+        val stickKnobRadius = 28f
+
+        val stickCenterY = frame.contentBottom + marginY + stickBaseRadius
+        val primaryY = frame.contentBottom + marginY + primaryRadius
+        val gap = 14f
+
+        val stickCenterX: Float
+        val fireBlastCenterX: Float
+        val swoopCenterX: Float
+        val claimCenterX: Float
+        val leftZoneMinX: Float
+        val leftZoneMaxX: Float
+
+        if (!leftHandedHud) {
+            stickCenterX = frame.contentLeft + marginX + stickBaseRadius
+            fireBlastCenterX = frame.contentRight - marginX - primaryRadius
+            swoopCenterX = fireBlastCenterX - primaryRadius * 2f - gap
+            claimCenterX = swoopCenterX
+            leftZoneMinX = frame.leftX
+            leftZoneMaxX = frame.leftX + frame.worldW * 0.44f
+        } else {
+            stickCenterX = frame.contentRight - marginX - stickBaseRadius
+            fireBlastCenterX = frame.contentLeft + marginX + primaryRadius
+            swoopCenterX = fireBlastCenterX + primaryRadius * 2f + gap
+            claimCenterX = swoopCenterX
+            leftZoneMinX = frame.leftX + frame.worldW * 0.56f
+            leftZoneMaxX = frame.leftX + frame.worldW
+        }
+
+        val swoopPad = CircleBounds(swoopCenterX, primaryY, primaryRadius)
+        val fireOrBlastPad = CircleBounds(fireBlastCenterX, primaryY, primaryRadius)
+        val claimPad = CircleBounds(claimCenterX, primaryY + primaryRadius + claimRadius + gap, claimRadius)
+        val secondaryBlastPad = if (!autoFireEnabled) {
+            CircleBounds(fireBlastCenterX, primaryY + primaryRadius + blastSmallRadius + gap, blastSmallRadius)
+        } else {
+            null
+        }
+
+        return GameplayControlGeometry(
+            hudBar = hudBar,
+            pauseButton = pauseButton,
+            stickCenterX = stickCenterX,
+            stickCenterY = stickCenterY,
+            stickBaseRadius = stickBaseRadius,
+            stickKnobRadius = stickKnobRadius,
+            leftZoneMinX = leftZoneMinX,
+            leftZoneMaxX = leftZoneMaxX,
+            leftZoneMaxY = frame.bottomY + 360f,
+            swoopPad = swoopPad,
+            fireOrBlastPad = fireOrBlastPad,
+            secondaryBlastPad = secondaryBlastPad,
+            claimPad = claimPad,
+        )
+    }
+}
