@@ -1,5 +1,7 @@
 Chroma Crucible is a 16-bit SNES/Amiga alchemical arcade shooter inspired by classic Wizball-style restoration adventures. Pilot Alembic, a living glass-and-starlight orb, alongside your owl-cat familiar Tincta to shatter roaming Pigment Spheres, catch falling RGB droplets, and repaint the monochrome Realms of Aetheris in real time.
 
+100% offline-first and ad-free - no ads, no accounts, and no internet required.
+
 8 REALMS OF AETHERIS & LIVE COLOR REPAINTING
 - Journey through 8 horizontally looping multi-tier realms linked by glowing Alchemy Conduits: Ashen Spire, Pale Fen, Chalk Cavern, Soot Clockwork, Mist Observatory, Cinder Basilica, Rust Foundry, and Malakor's Zenith.
 - Watch 3-tone slate worlds transform into vibrant 16-bit RGB live as red, green, and blue droplets fill the Crucible, culminating in a radial Chromatic Shockwave.
