@@ -107,7 +107,7 @@ class ChromaRevealShader : Disposable {
 
                 float distFromCenter = distance(v_texCoords, vec2(0.5, 0.5)) * 1.42;
                 float waveMask = u_shockwaveProgress > 0.0
-                    ? smoothstep(u_shockwaveProgress + 0.08, u_shockwaveProgress - 0.12, distFromCenter)
+                    ? 1.0 - smoothstep(u_shockwaveProgress - 0.12, u_shockwaveProgress + 0.08, distFromCenter)
                     : 0.0;
 
                 vec3 channelReveal = max(u_channelMix, vec3(u_overallReveal * 0.45));

@@ -119,10 +119,16 @@ class ChromaCrucibleGdxGame(
 
         engine.setHighScore(saveData.overallBestScore())
         installInputProcessor()
+
+        if (Gdx.graphics.width > 0 && Gdx.graphics.height > 0) {
+            worldViewport.update(Gdx.graphics.width, Gdx.graphics.height, false)
+            uiViewport.update(Gdx.graphics.width, Gdx.graphics.height, true)
+        }
     }
 
     override fun resize(width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
+        if (!::worldViewport.isInitialized || !::uiViewport.isInitialized) return
         worldViewport.update(width, height, false)
         uiViewport.update(width, height, true)
     }

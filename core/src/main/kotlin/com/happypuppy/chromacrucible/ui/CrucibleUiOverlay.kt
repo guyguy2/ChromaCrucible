@@ -288,7 +288,9 @@ class CrucibleUiOverlay(
         val btnW = min(360f, frame.contentWidth - 40f)
         val btnH = max(50f, frame.minTouchWorld)
         val hasResume = saveData.campaignResume != null
-        val startY = if (hasResume) frame.centerY + 42f else frame.centerY + 12f
+        val pillY = frame.contentTop - 196f
+        val rawStartY = if (hasResume) frame.centerY + 42f else frame.centerY + 12f
+        val startY = min(rawStartY, pillY - 12f)
         val bx = frame.centerX - btnW * 0.5f
 
         GameUiPrimitives.enableAlphaBlend()
@@ -296,7 +298,7 @@ class CrucibleUiOverlay(
 
         // Best Score pill
         val pillW = 240f
-        GameUiPrimitives.drawRoundedRectFilled(shapes, frame.centerX - pillW * 0.5f, frame.contentTop - 196f, pillW, 28f, 14f, GameUiPalette.SURFACE_HUD)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, frame.centerX - pillW * 0.5f, pillY, pillW, 28f, 14f, GameUiPalette.SURFACE_HUD)
 
         var cy = startY
         if (hasResume) {
@@ -791,8 +793,11 @@ class CrucibleUiOverlay(
 
         val mixPct = (engine.crucible.overallReveal * 100f).toInt()
         val detail = if (engine.gameMode != GameMode.CAMPAIGN) {
-            val sec = engine.runElapsedMs / 1000f
-            "TIME: ${"%.2f".format(sec)}s  MEDAL: ${engine.lastEarnedMedal.label}"
+            val hundredths = engine.runElapsedMs / 10L
+            val whole = hundredths / 100L
+            val frac = hundredths % 100L
+            val fracStr = if (frac < 10L) "0$frac" else "$frac"
+            "TIME: ${whole}.${fracStr}s  MEDAL: ${engine.lastEarnedMedal.label}"
         } else {
             "REALM ${engine.currentRealmIndex}/8  CRUCIBLE MIX: $mixPct%"
         }
@@ -870,7 +875,12 @@ class CrucibleUiOverlay(
                     val label = if (idx == 0) "3-REALM SPRINT" else "R$idx ${RealmCatalog.forId(idx).name}"
                     val pb = saveData.timeAttackPbMs.getOrElse(idx) { 0L }
                     val medal = saveData.timeAttackMedals.getOrElse(idx) { ParMedal.NONE }
-                    val valStr = if (pb > 0L) "${"%.1f".format(pb / 1000f)}s ${medal.label}" else "---"
+                    val valStr = if (pb > 0L) {
+                        val tenths = pb / 100L
+                        "${tenths / 10L}.${tenths % 10L}s ${medal.label}"
+                    } else {
+                        "---"
+                    }
                     GameUiPrimitives.drawLeftText(batch, font, layout, label, card.x + pad + 6f, ly, fontScaleFactor * 0.52f)
                     GameUiPrimitives.drawRightText(batch, font, layout, valStr, card.x + card.w - pad - 6f, ly, fontScaleFactor * 0.52f, GameUiPalette.ACCENT_WARN)
                     ly -= 26f

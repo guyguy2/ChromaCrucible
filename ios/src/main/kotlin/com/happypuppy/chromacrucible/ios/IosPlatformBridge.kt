@@ -35,13 +35,32 @@ class IosPlatformBridge(
 
     override fun safeAreaInsets(): SafeAreaInsets {
         return try {
-            val insets = iosAppProvider()?.uiWindow?.safeAreaInsets ?: return SafeAreaInsets()
-            SafeAreaInsets(
+            val app = iosAppProvider() ?: return SafeAreaInsets()
+            val vcView = app.uiViewController?.view
+            val win = app.uiWindow
+            val insets = vcView?.safeAreaInsets ?: win?.safeAreaInsets ?: return SafeAreaInsets()
+            val bounds = vcView?.bounds ?: win?.bounds
+            val raw = SafeAreaInsets(
                 left = insets.left.toFloat(),
                 top = insets.top.toFloat(),
                 right = insets.right.toFloat(),
                 bottom = insets.bottom.toFloat(),
             )
+            // On iOS 27.2 Simulator with libGDX/UIScene, landscape views (874x402) can report
+            // unrotated portrait cutout insets ({top=62, left=0, bottom=34, right=0}). Remap the
+            // notch/Dynamic Island clearance to left/right when strictly landscape with top > 40pt.
+            if (bounds != null && bounds.size.width > bounds.size.height &&
+                raw.left == 0f && raw.right == 0f && raw.top > 40f
+            ) {
+                SafeAreaInsets(
+                    left = raw.top,
+                    top = 0f,
+                    right = raw.top,
+                    bottom = minOf(raw.bottom, 21f),
+                )
+            } else {
+                raw
+            }
         } catch (_: Throwable) {
             SafeAreaInsets()
         }
@@ -98,8 +117,13 @@ class IosPlatformBridge(
                         VoidBooleanBlock { },
                     )
                 } else {
+                    val windowScene = iosAppProvider()?.uiWindow?.windowScene
                     @Suppress("DEPRECATION")
-                    org.robovm.apple.storekit.SKStoreReviewController.requestReview()
+                    if (windowScene != null) {
+                        org.robovm.apple.storekit.SKStoreReviewController.requestReviewInScene(windowScene)
+                    } else {
+                        org.robovm.apple.storekit.SKStoreReviewController.requestReview()
+                    }
                 }
             } catch (_: Throwable) {
                 // Best-effort review prompt
