@@ -1009,7 +1009,7 @@ class CrucibleUiOverlay(
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, card.centerX(pad = 0f) - 135f, card.y + card.h - 178f, 270f, 30f, 15f, GameUiPalette.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, card.centerX(pad = 0f) - 165f, card.y + card.h - 178f, 330f, 30f, 15f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, privacyRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, rateRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawButtonFilled(shapes, closeRect, GameUiPalette.ACCENT_PRIMARY)
@@ -1030,10 +1030,10 @@ class CrucibleUiOverlay(
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
-            "Offline-first - No data collected",
+            "Offline - Ad-free - No data collected",
             card.x + card.w * 0.5f,
             card.y + card.h - 163f,
-            fontScaleFactor * 0.56f,
+            fontScaleFactor * 0.54f,
             GameUiPalette.ACCENT_SUCCESS,
         )
         GameUiPrimitives.drawCenteredText(
@@ -1046,14 +1046,14 @@ class CrucibleUiOverlay(
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
-            "HappyPuppyApps",
+            "Happy Puppy Apps",
             card.x + card.w * 0.5f,
             card.y + card.h - 228f,
             fontScaleFactor * 0.62f,
             GameUiPalette.TEXT_PRIMARY,
         )
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY", privacyRect.x + halfW * 0.5f, privacyRect.y + btnH * 0.5f, fontScaleFactor * 0.66f)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", privacyRect.x + halfW * 0.5f, privacyRect.y + btnH * 0.5f, fontScaleFactor * 0.66f)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RATE APP", rateRect.x + halfW * 0.5f, rateRect.y + btnH * 0.5f, fontScaleFactor * 0.66f, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "CLOSE", closeRect.x + innerW * 0.5f, closeRect.y + btnH * 0.5f, fontScaleFactor * 0.76f, GameUiPalette.BG_CANVAS)
         batch.end()
