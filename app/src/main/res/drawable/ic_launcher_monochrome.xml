@@ -4,13 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Crucible chalice bowl & pedestal -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,30a24,24 0 1,0 0.01,0z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,54 H72 C71,62 65,67 58,68 V72 H64 V75 H44 V72 H50 V68 C43,67 37,62 36,54 Z" />
+    <!-- Three clean rising energy plumes separated by transparent negative space -->
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M28,51h52v6h-52z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M45,51 C40,46 41,38 48,34 C46,39 48,43 50,48 Z" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M74,26a7,7 0 1,0 0.01,0z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,50 C50,44 52,35 56,30 C59,36 59,43 56,50 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,51 C66,46 67,39 62,35 C63,40 61,45 59,50 Z" />
 </vector>
