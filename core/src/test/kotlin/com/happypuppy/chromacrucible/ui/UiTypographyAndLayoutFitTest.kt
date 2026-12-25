@@ -241,9 +241,18 @@ class UiTypographyAndLayoutFitTest {
             }
             assertTouchFloor("$name Settings.closeRect", settings.closeRect)
             assertFitsInsideCard("$name Settings.closeRect", settings.card, settings.closeRect)
+            assertTouchFloor("$name Settings.modalCloseX", settings.modalCloseX)
+            assertFitsInsideCard("$name Settings.modalCloseX", settings.card, settings.modalCloseX)
+            val titleBot = settings.titleY - CrucibleTypography.worldUnits(CrucibleTypography.MODAL_TITLE) * 0.5f
+            val headerTop = settings.headerY + CrucibleTypography.worldUnits(CrucibleTypography.SUBTITLE) * 0.5f
+            assertTrue(
+                "$name Settings title bottom ($titleBot) must clear section header top ($headerTop)",
+                titleBot >= headerTop + 6f,
+            )
             assertRectsDoNotOverlap(
                 "$name Settings",
-                settings.allRowRects.mapIndexed { idx, r -> "row$idx" to r } + ("close" to settings.closeRect),
+                settings.allRowRects.mapIndexed { idx, r -> "row$idx" to r } +
+                    listOf("close" to settings.closeRect, "modalCloseX" to settings.modalCloseX),
             )
 
             // About
@@ -253,10 +262,12 @@ class UiTypographyAndLayoutFitTest {
             assertTouchFloor("$name About.privacyRect", about.privacyRect)
             assertTouchFloor("$name About.rateRect", about.rateRect)
             assertTouchFloor("$name About.closeRect", about.closeRect)
+            assertTouchFloor("$name About.modalCloseX", about.modalCloseX)
             assertFitsInsideCard("$name About.trustPill", about.card, about.trustPill)
             assertFitsInsideCard("$name About.privacyRect", about.card, about.privacyRect)
             assertFitsInsideCard("$name About.rateRect", about.card, about.rateRect)
             assertFitsInsideCard("$name About.closeRect", about.card, about.closeRect)
+            assertFitsInsideCard("$name About.modalCloseX", about.card, about.modalCloseX)
             assertRectsDoNotOverlap(
                 "$name About",
                 listOf(
@@ -264,6 +275,7 @@ class UiTypographyAndLayoutFitTest {
                     "privacy" to about.privacyRect,
                     "rate" to about.rateRect,
                     "close" to about.closeRect,
+                    "modalCloseX" to about.modalCloseX,
                 ),
             )
             val footerBottom = about.footerY - CrucibleTypography.worldUnits(CrucibleTypography.ROW_LABEL) * 0.5f
@@ -297,8 +309,11 @@ class UiTypographyAndLayoutFitTest {
             assertFits("$name Title Best Pill", "BEST SCORE: 999999", CrucibleTypography.SUBTITLE, 280f - 16f)
             assertFits("$name Title Resume", "RESUME REALM 8 (999999)", CrucibleTypography.CTA_SECONDARY, titleBtnW - 16f)
             assertFits("$name Title Campaign", "CAMPAIGN", CrucibleTypography.CTA_PRIMARY, titleBtnW - 16f)
-            for (lbl in listOf("TIME ATTACK", "HIGH SCORES", "SETTINGS", "ABOUT")) {
+            for (lbl in listOf("TIME ATTACK")) {
                 assertFits("$name Title HalfBtn", lbl, CrucibleTypography.CTA_SECONDARY, titleHalfW - 12f)
+            }
+            for (lbl in listOf("HIGH SCORES", "SETTINGS", "ABOUT")) {
+                assertFits("$name Title IconHalfBtn", lbl, CrucibleTypography.CTA_SECONDARY, titleHalfW - 34f)
             }
 
             // HUD upgrade slots & bar clearance (both right-handed and left-handed)
@@ -415,17 +430,27 @@ class UiTypographyAndLayoutFitTest {
             assertFits("$name Settings Header L", "AUDIO & ACCESSIBILITY", CrucibleTypography.SUBTITLE, colW)
             assertFits("$name Settings Header R", "CONTROLS & GAMEPLAY", CrucibleTypography.SUBTITLE, colW)
             val rowTot = CrucibleTypography.totalScale(base, CrucibleTypography.ROW_LABEL)
+            val settingToggleLabels = listOf(
+                "Sound Effects",
+                "Synth Music",
+                "Haptics",
+                "Reduced Motion",
+                "Auto-Fire",
+                "Auto-Claim",
+                "Left-Handed HUD",
+            )
+            for (lbl in settingToggleLabels) {
+                val needed = 48f + metrics.measureWidth(lbl, rowTot) + 12f + 46f + 14f
+                assertTrue(
+                    "$name Settings toggle row '$lbl' ($needed) exceeds colW=$colW",
+                    needed <= colW,
+                )
+            }
+            val aboutNeeded = 48f + metrics.measureWidth("About & Privacy", rowTot) + 16f + metrics.measureWidth("OPEN", rowTot) + 14f
+            assertTrue("$name Settings About row ($aboutNeeded) exceeds colW=$colW", aboutNeeded <= colW)
             val settingPairs = listOf(
-                "Sound Effects" to "OFF",
-                "Synth Music" to "OFF",
-                "Haptics" to "OFF",
-                "Reduced Motion" to "OFF",
-                "About & Privacy" to "OPEN",
                 "Default Preset" to "CLASSIC",
                 "Left Control" to "STICK",
-                "Auto-Fire" to "OFF",
-                "Auto-Claim" to "OFF",
-                "Left-Handed HUD" to "OFF",
             )
             for ((lbl, value) in settingPairs) {
                 val combined = metrics.measureWidth(lbl, rowTot) + metrics.measureWidth(value, rowTot) + 24f + 16f

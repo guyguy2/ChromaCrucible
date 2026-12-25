@@ -47,6 +47,7 @@ data class SettingsLayout(
     val rAutoClaim: RectBounds,
     val rLeftHud: RectBounds,
     val closeRect: RectBounds,
+    val modalCloseX: RectBounds,
 ) {
     val allRowRects: List<RectBounds>
         get() = listOf(rSound, rMusic, rHaptics, rReduced, rAbout, rPreset, rScheme, rAutoFire, rAutoClaim, rLeftHud)
@@ -58,6 +59,7 @@ data class AboutLayout(
     val privacyRect: RectBounds,
     val rateRect: RectBounds,
     val closeRect: RectBounds,
+    val modalCloseX: RectBounds,
     val logoY: Float,
     val appNameY: Float,
     val versionY: Float,
@@ -155,19 +157,26 @@ object ModalLayoutCalculator {
         val rightX = leftX + colW + colGap
         val rowH = max(48f, min(50f, frame.minTouchWorld))
         val rowGap = 7f
-        val topY = card.y + card.h - 122f
+        val topY = card.y + card.h - 136f
         val step = rowH + rowGap
 
         val closeW = 180f
         val closeH = max(48f, min(56f, frame.minTouchWorld))
         val closeRect = RectBounds(card.x + card.w - pad - closeW, card.y + 14f, closeW, closeH)
+        val modalCloseXSize = max(48f, min(50f, frame.minTouchWorld))
+        val modalCloseX = RectBounds(
+            x = card.x + card.w - 10f - modalCloseXSize,
+            y = card.y + card.h - 10f - modalCloseXSize,
+            w = modalCloseXSize,
+            h = modalCloseXSize,
+        )
 
         return SettingsLayout(
             card = card,
             leftX = leftX,
             rightX = rightX,
-            titleY = card.y + card.h - 26f,
-            headerY = topY + rowH + 16f,
+            titleY = modalCloseX.y + modalCloseX.h * 0.5f,
+            headerY = topY + rowH + 14f,
             rSound = RectBounds(leftX, topY, colW, rowH),
             rMusic = RectBounds(leftX, topY - step, colW, rowH),
             rHaptics = RectBounds(leftX, topY - 2f * step, colW, rowH),
@@ -179,6 +188,7 @@ object ModalLayoutCalculator {
             rAutoClaim = RectBounds(rightX, topY - 3f * step, colW, rowH),
             rLeftHud = RectBounds(rightX, topY - 4f * step, colW, rowH),
             closeRect = closeRect,
+            modalCloseX = modalCloseX,
         )
     }
 
@@ -192,6 +202,13 @@ object ModalLayoutCalculator {
         val closeRect = RectBounds(card.x + pad, card.y + 16f, innerW, btnH)
         val privacyRect = RectBounds(card.x + pad, closeRect.y + btnH + 10f, halfW, btnH)
         val rateRect = RectBounds(privacyRect.x + halfW + 10f, privacyRect.y, halfW, btnH)
+        val modalCloseXSize = max(48f, min(50f, frame.minTouchWorld))
+        val modalCloseX = RectBounds(
+            x = card.x + card.w - 10f - modalCloseXSize,
+            y = card.y + card.h - 10f - modalCloseXSize,
+            w = modalCloseXSize,
+            h = modalCloseXSize,
+        )
 
         val pillW = min(UiLayoutCalculator.ABOUT_TRUST_PILL_W, innerW)
         val pillH = 34f
@@ -208,6 +225,7 @@ object ModalLayoutCalculator {
             privacyRect = privacyRect,
             rateRect = rateRect,
             closeRect = closeRect,
+            modalCloseX = modalCloseX,
             logoY = card.y + card.h - 72f,
             appNameY = card.y + card.h - 98f,
             versionY = card.y + card.h - 128f,
