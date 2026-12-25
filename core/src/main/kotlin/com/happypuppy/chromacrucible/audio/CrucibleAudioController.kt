@@ -28,6 +28,10 @@ class CrucibleAudioController(
     private var activeTrack: Music? = null
 
     private var trauma: Float = 0f
+    var shakeX: Float = 0f
+        private set
+    var shakeY: Float = 0f
+        private set
 
     init {
         registerSound("orb_bounce", "sfx/orb_bounce.wav")
@@ -153,14 +157,22 @@ class CrucibleAudioController(
         }
     }
 
-    fun stepShake(dt: Float, maxOffset: Float = 10f): Pair<Float, Float> {
+    fun updateShake(dt: Float, maxOffset: Float = 10f) {
         if (reducedMotion || trauma <= 0f) {
             trauma = 0f
-            return 0f to 0f
+            shakeX = 0f
+            shakeY = 0f
+            return
         }
         trauma = (trauma - 2.6f * dt.coerceAtMost(0.05f)).coerceAtLeast(0f)
         val mag = trauma * trauma * maxOffset
-        return ((Random.nextFloat() * 2f - 1f) * mag) to ((Random.nextFloat() * 2f - 1f) * mag)
+        shakeX = (Random.nextFloat() * 2f - 1f) * mag
+        shakeY = (Random.nextFloat() * 2f - 1f) * mag
+    }
+
+    fun stepShake(dt: Float, maxOffset: Float = 10f): Pair<Float, Float> {
+        updateShake(dt, maxOffset)
+        return shakeX to shakeY
     }
 
     private fun addTrauma(amount: Float) {

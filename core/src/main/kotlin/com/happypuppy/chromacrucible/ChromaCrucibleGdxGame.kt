@@ -29,10 +29,13 @@ import com.happypuppy.chromacrucible.sim.GameMode
 import com.happypuppy.chromacrucible.sim.GamePhase
 import com.happypuppy.chromacrucible.sim.PresetMode
 import com.happypuppy.chromacrucible.sim.RealmCatalog
+import com.happypuppy.chromacrucible.ui.BackKeyDecision
 import com.happypuppy.chromacrucible.ui.CrucibleTypography
 import com.happypuppy.chromacrucible.ui.CrucibleUiOverlay
 import com.happypuppy.chromacrucible.ui.GameUiPalette
+import com.happypuppy.chromacrucible.ui.GameplayControlGeometry
 import com.happypuppy.chromacrucible.ui.HighScoreTab
+import com.happypuppy.chromacrucible.ui.RouteNavigator
 import com.happypuppy.chromacrucible.ui.ScreenRoute
 import com.happypuppy.chromacrucible.ui.StartupSplashController
 import com.happypuppy.chromacrucible.ui.UiAction
@@ -66,13 +69,36 @@ class ChromaCrucibleGdxGame(
     private val engine = CrucibleEngine()
     private val splash = StartupSplashController()
 
-    private var route: ScreenRoute = ScreenRoute.SPLASH
-    private var routeBeforeSubModal: ScreenRoute = ScreenRoute.TITLE
+    private val navigator = RouteNavigator(ScreenRoute.SPLASH)
+    private var route: ScreenRoute
+        get() = navigator.route
+        set(value) {
+            navigator.route = value
+        }
     private var lastRealmRecorded: Int = 1
     private var runOutcomeRecorded: Boolean = false
     private var animTime: Float = 0f
     private var firstFrameNotified: Boolean = false
     private var cachedCatchBack: Boolean? = null
+    private var cachedSystemReducedMotion: Boolean = false
+
+    private var cachedFrame: UiViewportFrame? = null
+    private var lastUiWorldW: Float = Float.NaN
+    private var lastUiWorldH: Float = Float.NaN
+    private var lastCamX: Float = Float.NaN
+    private var lastCamY: Float = Float.NaN
+    private var lastSafeL: Float = Float.NaN
+    private var lastSafeT: Float = Float.NaN
+    private var lastSafeR: Float = Float.NaN
+    private var lastSafeB: Float = Float.NaN
+    private var lastScreenW: Float = Float.NaN
+    private var lastScreenH: Float = Float.NaN
+    private var lastUnitsPerDp: Float = Float.NaN
+
+    private var cachedGeo: GameplayControlGeometry? = null
+    private var lastGeoFrame: UiViewportFrame? = null
+    private var lastGeoLeftHanded: Boolean = false
+    private var lastGeoAutoFire: Boolean = false
 
     private val touchUi = Vector2()
 
@@ -107,11 +133,14 @@ class ChromaCrucibleGdxGame(
         store = storeFactory()
         saveData = CrucibleSaveCodec.decode(store.getString(SAVE_KEY, ""))
 
+        platformBridge.refreshMetrics()
+        cachedSystemReducedMotion = platformBridge.isSystemReducedMotion()
+
         sprites = CrucibleSprites()
         revealShader = ChromaRevealShader()
         worldRenderer = CrucibleWorldRenderer(sprites, revealShader, fontScaleFactor)
         audio = CrucibleAudioController(platformBridge).apply {
-            applySettings(saveData.settings, platformBridge.isSystemReducedMotion())
+            applySettings(saveData.settings, cachedSystemReducedMotion)
         }
         controls = CrucibleControls()
         uiOverlay = CrucibleUiOverlay(sprites, fontScaleFactor, platformBridge).apply {
@@ -120,6 +149,7 @@ class ChromaCrucibleGdxGame(
 
         engine.setHighScore(saveData.overallBestScore())
         installInputProcessor()
+        invalidateLayoutCache()
 
         if (Gdx.graphics.width > 0 && Gdx.graphics.height > 0) {
             worldViewport.update(Gdx.graphics.width, Gdx.graphics.height, false)
@@ -127,8 +157,23 @@ class ChromaCrucibleGdxGame(
         }
     }
 
+    internal fun syncPlatformReducedMotion() {
+        cachedSystemReducedMotion = platformBridge.isSystemReducedMotion()
+        if (::audio.isInitialized && ::saveData.isInitialized) {
+            audio.applySettings(saveData.settings, cachedSystemReducedMotion)
+        }
+    }
+
+    override fun resume() {
+        platformBridge.refreshMetrics()
+        syncPlatformReducedMotion()
+        invalidateLayoutCache()
+    }
+
     override fun resize(width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
+        platformBridge.refreshMetrics()
+        invalidateLayoutCache()
         if (!::worldViewport.isInitialized || !::uiViewport.isInitialized) return
         worldViewport.update(width, height, false)
         uiViewport.update(width, height, true)
@@ -139,9 +184,7 @@ class ChromaCrucibleGdxGame(
         val dt = rawDt.coerceIn(0f, 0.05f)
         animTime += dt
 
-        val systemReducedMotion = platformBridge.isSystemReducedMotion()
-        val effectiveReducedMotion = saveData.settings.reducedMotion || systemReducedMotion
-        audio.applySettings(saveData.settings, systemReducedMotion)
+        val effectiveReducedMotion = saveData.settings.reducedMotion || cachedSystemReducedMotion
 
         if (route == ScreenRoute.SPLASH) {
             splash.step(rawDt, effectiveReducedMotion)
@@ -151,11 +194,7 @@ class ChromaCrucibleGdxGame(
         }
 
         val frame = computeUiFrame()
-        val geo = UiLayoutCalculator.computeGameplayControls(
-            frame,
-            leftHandedHud = saveData.settings.leftHandedHud,
-            autoFireEnabled = saveData.settings.autoFireEnabled,
-        )
+        val geo = computeGameplayControlsCached(frame)
 
         if (route == ScreenRoute.PLAYING && (engine.phase == GamePhase.PLAYING || engine.phase == GamePhase.BONUS_WAVE)) {
             val input = controls.pollInput(
@@ -176,7 +215,9 @@ class ChromaCrucibleGdxGame(
         audio.syncMusic(shouldPlay = route != ScreenRoute.SPLASH && inGameplayMusic, useHarvestTrack = useHarvest)
         updateCatchBackKey()
 
-        val (shakeX, shakeY) = audio.stepShake(dt)
+        audio.updateShake(dt)
+        val shakeX = audio.shakeX
+        val shakeY = audio.shakeY
 
         Gdx.gl.glClearColor(GameUiPalette.BG_CANVAS.r, GameUiPalette.BG_CANVAS.g, GameUiPalette.BG_CANVAS.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
@@ -246,6 +287,8 @@ class ChromaCrucibleGdxGame(
                 route = ScreenRoute.PAUSED
             }
             persistCampaignResume()
+        } else if (engine.phase == GamePhase.PAUSED || engine.phase == GamePhase.SANCTUARY_LAB) {
+            persistCampaignResume()
         }
         controls.reset()
         audio.pauseAllMusic()
@@ -260,17 +303,83 @@ class ChromaCrucibleGdxGame(
         font.dispose()
     }
 
+    private fun invalidateLayoutCache() {
+        cachedFrame = null
+        cachedGeo = null
+        lastGeoFrame = null
+    }
+
     private fun computeUiFrame(): UiViewportFrame {
-        return UiLayoutCalculator.computeFrame(
-            uiWorldW = uiViewport.worldWidth,
-            uiWorldH = uiViewport.worldHeight,
-            cameraPosX = uiCamera.position.x,
-            cameraPosY = uiCamera.position.y,
-            safePx = platformBridge.safeAreaInsets(),
-            screenW = Gdx.graphics.width.toFloat(),
-            screenH = Gdx.graphics.height.toFloat(),
-            gdxUnitsPerDp = platformBridge.gdxUnitsPerDp(),
+        val uiWorldW = uiViewport.worldWidth
+        val uiWorldH = uiViewport.worldHeight
+        val camX = uiCamera.position.x
+        val camY = uiCamera.position.y
+        val safePx = platformBridge.safeAreaInsets()
+        val screenW = Gdx.graphics.width.toFloat()
+        val screenH = Gdx.graphics.height.toFloat()
+        val unitsPerDp = platformBridge.gdxUnitsPerDp()
+        val existing = cachedFrame
+        if (existing != null &&
+            lastUiWorldW == uiWorldW &&
+            lastUiWorldH == uiWorldH &&
+            lastCamX == camX &&
+            lastCamY == camY &&
+            lastSafeL == safePx.left &&
+            lastSafeT == safePx.top &&
+            lastSafeR == safePx.right &&
+            lastSafeB == safePx.bottom &&
+            lastScreenW == screenW &&
+            lastScreenH == screenH &&
+            lastUnitsPerDp == unitsPerDp
+        ) {
+            return existing
+        }
+        val next = UiLayoutCalculator.computeFrame(
+            uiWorldW = uiWorldW,
+            uiWorldH = uiWorldH,
+            cameraPosX = camX,
+            cameraPosY = camY,
+            safePx = safePx,
+            screenW = screenW,
+            screenH = screenH,
+            gdxUnitsPerDp = unitsPerDp,
         )
+        cachedFrame = next
+        lastUiWorldW = uiWorldW
+        lastUiWorldH = uiWorldH
+        lastCamX = camX
+        lastCamY = camY
+        lastSafeL = safePx.left
+        lastSafeT = safePx.top
+        lastSafeR = safePx.right
+        lastSafeB = safePx.bottom
+        lastScreenW = screenW
+        lastScreenH = screenH
+        lastUnitsPerDp = unitsPerDp
+        return next
+    }
+
+    private fun computeGameplayControlsCached(frame: UiViewportFrame): GameplayControlGeometry {
+        val leftHanded = saveData.settings.leftHandedHud
+        val autoFire = saveData.settings.autoFireEnabled
+        val existing = cachedGeo
+        if (existing != null &&
+            lastGeoFrame === frame &&
+            lastGeoLeftHanded == leftHanded &&
+            lastGeoAutoFire == autoFire
+        ) {
+            return existing
+        }
+        val next = UiLayoutCalculator.computeGameplayControls(
+            frame = frame,
+            leftHandedHud = leftHanded,
+            autoFireEnabled = autoFire,
+        )
+        cachedGeo = next
+        lastGeoFrame = frame
+        lastGeoLeftHanded = leftHanded
+        lastGeoAutoFire = autoFire
+        return next
     }
 
     private fun syncSimPhaseTransitions() {
@@ -386,37 +495,14 @@ class ChromaCrucibleGdxGame(
             is UiAction.OpenSetup -> {
                 uiOverlay.setupTimeAttackTab = action.timeAttack
                 uiOverlay.setupSelectedPreset = saveData.settings.defaultPreset
-                route = ScreenRoute.PLAY_SETUP
+                navigator.openPlaySetup()
             }
             is UiAction.ToggleSetupTab -> uiOverlay.setupTimeAttackTab = action.timeAttack
             is UiAction.SelectSetupPreset -> uiOverlay.setupSelectedPreset = action.preset
-            UiAction.OpenHighScores -> {
-                if (route != ScreenRoute.CONFIRM_RESET_SCORES) {
-                    routeBeforeSubModal = if (route == ScreenRoute.TITLE || route == ScreenRoute.PAUSED) route else ScreenRoute.TITLE
-                }
-                route = ScreenRoute.HIGH_SCORES
-            }
-            UiAction.OpenSettings -> {
-                if (route != ScreenRoute.ABOUT) {
-                    routeBeforeSubModal = route
-                }
-                route = ScreenRoute.SETTINGS
-            }
-            UiAction.OpenAbout -> {
-                if (route != ScreenRoute.SETTINGS) {
-                    routeBeforeSubModal = route
-                }
-                route = ScreenRoute.ABOUT
-            }
-            UiAction.CloseSubModal -> {
-                route = if (route == ScreenRoute.ABOUT && routeBeforeSubModal == ScreenRoute.SETTINGS) {
-                    ScreenRoute.SETTINGS
-                } else if (route == ScreenRoute.PLAY_SETUP || route == ScreenRoute.HIGH_SCORES) {
-                    ScreenRoute.TITLE
-                } else {
-                    routeBeforeSubModal
-                }
-            }
+            UiAction.OpenHighScores -> navigator.openHighScores()
+            UiAction.OpenSettings -> navigator.openSettings()
+            UiAction.OpenAbout -> navigator.openAbout()
+            UiAction.CloseSubModal -> navigator.closeSubModal()
             is UiAction.StartCampaign -> {
                 runOutcomeRecorded = false
                 uiOverlay.isNewBestFlag = false
@@ -447,6 +533,7 @@ class ChromaCrucibleGdxGame(
             }
             UiAction.PauseGame -> {
                 engine.pauseIfPlaying()
+                persistCampaignResume()
                 controls.reset()
                 route = ScreenRoute.PAUSED
             }
@@ -455,7 +542,7 @@ class ChromaCrucibleGdxGame(
                 controls.reset()
                 route = ScreenRoute.PLAYING
             }
-            UiAction.RequestRestart -> route = ScreenRoute.CONFIRM_RESTART
+            UiAction.RequestRestart -> navigator.requestRestart()
             UiAction.ConfirmRestart -> {
                 runOutcomeRecorded = false
                 uiOverlay.isNewBestFlag = false
@@ -464,11 +551,16 @@ class ChromaCrucibleGdxGame(
                     GameMode.TIME_ATTACK_REALM -> engine.startTimeAttackRealm(engine.currentRealmIndex, engine.presetMode)
                     GameMode.TIME_ATTACK_SPRINT -> engine.startTimeAttackSprint(engine.presetMode)
                 }
+                lastRealmRecorded = engine.currentRealmIndex
+                if (engine.gameMode == GameMode.CAMPAIGN) {
+                    persistCampaignResume()
+                }
                 worldRenderer.resetCamera(engine.orb.x)
                 controls.reset()
                 route = ScreenRoute.PLAYING
             }
-            UiAction.RequestMainMenu -> route = ScreenRoute.CONFIRM_MAIN_MENU
+            UiAction.RequestMainMenu -> navigator.requestMainMenu()
+            UiAction.CancelConfirm -> navigator.cancelConfirm()
             UiAction.ConfirmMainMenu -> {
                 persistCampaignResume()
                 engine.returnToReady()
@@ -523,7 +615,7 @@ class ChromaCrucibleGdxGame(
 
     private fun updateSettings(transform: (com.happypuppy.chromacrucible.sim.CrucibleSettings) -> com.happypuppy.chromacrucible.sim.CrucibleSettings) {
         saveData = saveData.copy(settings = transform(saveData.settings))
-        audio.applySettings(saveData.settings, platformBridge.isSystemReducedMotion())
+        audio.applySettings(saveData.settings, cachedSystemReducedMotion)
         saveToStore()
     }
 
@@ -536,36 +628,40 @@ class ChromaCrucibleGdxGame(
     }
 
     private fun handleBackKey(): Boolean {
-        return when (route) {
-            ScreenRoute.SPLASH -> {
+        return when (navigator.backKeyDecision()) {
+            BackKeyDecision.SKIP_SPLASH -> {
                 handleAction(UiAction.SkipSplash)
                 true
             }
-            ScreenRoute.PLAYING -> {
+            BackKeyDecision.PAUSE_GAME -> {
                 handleAction(UiAction.PauseGame)
                 true
             }
-            ScreenRoute.PAUSED -> {
+            BackKeyDecision.RESUME_GAME -> {
                 handleAction(UiAction.ResumeGame)
                 true
             }
-            ScreenRoute.CONFIRM_RESTART, ScreenRoute.CONFIRM_MAIN_MENU -> {
-                route = ScreenRoute.PAUSED
+            BackKeyDecision.CANCEL_CONFIRM -> {
+                navigator.cancelConfirm()
                 true
             }
-            ScreenRoute.CONFIRM_RESET_SCORES -> {
+            BackKeyDecision.RETURN_TO_HIGH_SCORES -> {
                 route = ScreenRoute.HIGH_SCORES
                 true
             }
-            ScreenRoute.SETTINGS, ScreenRoute.ABOUT, ScreenRoute.PLAY_SETUP, ScreenRoute.HIGH_SCORES -> {
+            BackKeyDecision.CLOSE_SUB_MODAL -> {
                 handleAction(UiAction.CloseSubModal)
                 true
             }
-            ScreenRoute.LEVEL_COMPLETE, ScreenRoute.GAME_OVER, ScreenRoute.CAMPAIGN_VICTORY -> {
+            BackKeyDecision.CONFIRM_MAIN_MENU -> {
                 handleAction(UiAction.ConfirmMainMenu)
                 true
             }
-            ScreenRoute.TITLE, ScreenRoute.SANCTUARY_LAB -> false
+            BackKeyDecision.REQUEST_MAIN_MENU -> {
+                handleAction(UiAction.RequestMainMenu)
+                true
+            }
+            BackKeyDecision.UNHANDLED -> false
         }
     }
 
@@ -584,11 +680,7 @@ class ChromaCrucibleGdxGame(
                 }
 
                 val frame = computeUiFrame()
-                val geo = UiLayoutCalculator.computeGameplayControls(
-                    frame,
-                    leftHandedHud = saveData.settings.leftHandedHud,
-                    autoFireEnabled = saveData.settings.autoFireEnabled,
-                )
+                val geo = computeGameplayControlsCached(frame)
                 if (geo.pauseButton.contains(ux, uy)) {
                     handleAction(UiAction.PauseGame)
                     return true
@@ -607,11 +699,7 @@ class ChromaCrucibleGdxGame(
                 if (route != ScreenRoute.PLAYING) return true
                 uiViewport.unproject(touchUi.set(screenX.toFloat(), screenY.toFloat()))
                 val frame = computeUiFrame()
-                val geo = UiLayoutCalculator.computeGameplayControls(
-                    frame,
-                    leftHandedHud = saveData.settings.leftHandedHud,
-                    autoFireEnabled = saveData.settings.autoFireEnabled,
-                )
+                val geo = computeGameplayControlsCached(frame)
                 return controls.onTouchDragged(pointer, touchUi.x, touchUi.y, geo, saveData.settings.controlScheme)
             }
 

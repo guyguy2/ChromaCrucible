@@ -30,48 +30,90 @@ class IosPlatformBridge(
     private var rigidImpact: UIImpactFeedbackGenerator? = null
     private var notificationGenerator: UINotificationFeedbackGenerator? = null
 
+    @Volatile
+    private var cachedInsets: SafeAreaInsets = SafeAreaInsets()
+
+    @Volatile
+    private var cachedReducedMotion: Boolean = false
+
+    @Volatile
+    private var hasQueriedMetrics: Boolean = false
+
     /** In HdpiMode.Logical, Gdx.graphics operates in UIKit points so 1 dp == 1 Gdx unit. */
     override fun gdxUnitsPerDp(): Float = 1.0f
 
-    override fun safeAreaInsets(): SafeAreaInsets {
-        return try {
-            val app = iosAppProvider() ?: return SafeAreaInsets()
-            val vcView = app.uiViewController?.view
-            val win = app.uiWindow
-            val insets = vcView?.safeAreaInsets ?: win?.safeAreaInsets ?: return SafeAreaInsets()
-            val bounds = vcView?.bounds ?: win?.bounds
-            val raw = SafeAreaInsets(
-                left = insets.left.toFloat(),
-                top = insets.top.toFloat(),
-                right = insets.right.toFloat(),
-                bottom = insets.bottom.toFloat(),
-            )
-            // On iOS 27.2 Simulator with libGDX/UIScene, landscape views (874x402) can report
-            // unrotated portrait cutout insets ({top=62, left=0, bottom=34, right=0}). Remap the
-            // notch/Dynamic Island clearance to left/right when strictly landscape with top > 40pt.
-            if (bounds != null && bounds.size.width > bounds.size.height &&
-                raw.left == 0f && raw.right == 0f && raw.top > 40f
-            ) {
-                SafeAreaInsets(
-                    left = raw.top,
-                    top = 0f,
-                    right = raw.top,
-                    bottom = minOf(raw.bottom, 21f),
-                )
-            } else {
-                raw
+    override fun refreshMetrics() {
+        var nextLeft = 0f
+        var nextTop = 0f
+        var nextRight = 0f
+        var nextBottom = 0f
+        try {
+            val app = iosAppProvider()
+            if (app != null) {
+                val vcView = app.uiViewController?.view
+                val win = app.uiWindow
+                val insets = vcView?.safeAreaInsets ?: win?.safeAreaInsets
+                if (insets != null) {
+                    val bounds = vcView?.bounds ?: win?.bounds
+                    val rawLeft = insets.left.toFloat()
+                    val rawTop = insets.top.toFloat()
+                    val rawRight = insets.right.toFloat()
+                    val rawBottom = insets.bottom.toFloat()
+                    // On iOS 27.2 Simulator with libGDX/UIScene, landscape views (874x402) can report
+                    // unrotated portrait cutout insets ({top=62, left=0, bottom=34, right=0}). Remap the
+                    // notch/Dynamic Island clearance to left/right when strictly landscape with top > 40pt.
+                    if (bounds != null && bounds.size.width > bounds.size.height &&
+                        rawLeft == 0f && rawRight == 0f && rawTop > 40f
+                    ) {
+                        nextLeft = rawTop
+                        nextTop = 0f
+                        nextRight = rawTop
+                        nextBottom = minOf(rawBottom, 21f)
+                    } else {
+                        nextLeft = rawLeft
+                        nextTop = rawTop
+                        nextRight = rawRight
+                        nextBottom = rawBottom
+                    }
+                }
             }
         } catch (_: Throwable) {
-            SafeAreaInsets()
+            nextLeft = 0f
+            nextTop = 0f
+            nextRight = 0f
+            nextBottom = 0f
         }
-    }
 
-    override fun isSystemReducedMotion(): Boolean {
-        return try {
+        val current = cachedInsets
+        if (current.left != nextLeft ||
+            current.top != nextTop ||
+            current.right != nextRight ||
+            current.bottom != nextBottom
+        ) {
+            cachedInsets = SafeAreaInsets(
+                left = nextLeft,
+                top = nextTop,
+                right = nextRight,
+                bottom = nextBottom,
+            )
+        }
+
+        cachedReducedMotion = try {
             UIAccessibilityGlobals.isReduceMotionEnabled()
         } catch (_: Throwable) {
             false
         }
+        hasQueriedMetrics = true
+    }
+
+    override fun safeAreaInsets(): SafeAreaInsets {
+        if (!hasQueriedMetrics) refreshMetrics()
+        return cachedInsets
+    }
+
+    override fun isSystemReducedMotion(): Boolean {
+        if (!hasQueriedMetrics) refreshMetrics()
+        return cachedReducedMotion
     }
 
     override fun vibrate(kind: HapticKind) {

@@ -144,4 +144,92 @@ class EnemyBossAndAnomalyTest {
         }
         assertEquals(4, interceptors)
     }
+
+    @Test
+    fun malakorBossKillByProjectileIsNotOverwrittenBySameSubstepGameOver() {
+        val engine = CrucibleEngine(891L)
+        engine.startCampaign(PresetMode.MODERN_TOUCH, startRealmId = 8, seed = 891L)
+        engine.director.enemies.clear()
+        engine.director.projectiles.clear()
+
+        engine.director.boss.spawn(SectorTier.UPPER, engine.orb.x)
+        engine.director.boss.hp = 1
+        for (n in 0..2) engine.director.boss.nodeHp[n] = 0
+
+        engine.orb.integrity = 1
+        engine.orb.shieldHits = 0
+        engine.orb.invulnTimer = 0f
+
+        engine.director.projectiles.spawn(
+            fromPlayer = false,
+            tier = SectorTier.UPPER,
+            x = engine.orb.x,
+            y = engine.orb.y,
+            vx = 0f,
+            vy = 0f,
+        )
+        engine.director.projectiles.spawn(
+            fromPlayer = true,
+            tier = SectorTier.UPPER,
+            x = engine.director.boss.x,
+            y = engine.director.boss.y,
+            vx = 0f,
+            vy = 0f,
+            damage = 2,
+        )
+
+        engine.stepFrame(1f / 60f, SimInput(autoFireEnabled = false))
+
+        assertEquals(GamePhase.CAMPAIGN_VICTORY, engine.phase)
+        assertFalse(engine.director.boss.active)
+        var activeEnemyProjectiles = 0
+        for (i in 0 until engine.director.projectiles.capacity) {
+            val p = engine.director.projectiles.items[i]
+            if (p.active && !p.fromPlayer) activeEnemyProjectiles++
+        }
+        assertEquals(0, activeEnemyProjectiles)
+    }
+
+    @Test
+    fun malakorBossKillBySmartBlastIsNotOverwrittenBySameSubstepGameOver() {
+        val engine = CrucibleEngine(892L)
+        engine.startCampaign(PresetMode.MODERN_TOUCH, startRealmId = 8, seed = 892L)
+        engine.director.enemies.clear()
+        engine.director.projectiles.clear()
+
+        engine.director.boss.spawn(SectorTier.UPPER, engine.orb.x)
+        engine.director.boss.hp = 1
+
+        engine.orb.integrity = 1
+        engine.orb.shieldHits = 0
+        engine.orb.invulnTimer = 0f
+        engine.orb.smartBlastCharges = 1
+
+        engine.director.projectiles.spawn(
+            fromPlayer = false,
+            tier = SectorTier.UPPER,
+            x = engine.orb.x,
+            y = engine.orb.y,
+            vx = 0f,
+            vy = 0f,
+        )
+        val hazard = engine.director.enemies.acquire()!!
+        hazard.kind = EnemyKind.RIFT_WARDEN
+        hazard.tier = SectorTier.UPPER
+        hazard.x = engine.orb.x
+        hazard.y = engine.orb.y
+        hazard.hp = 10
+        hazard.maxHp = 10
+
+        engine.stepFrame(1f / 60f, SimInput(blastPressed = true, autoFireEnabled = false))
+
+        assertEquals(GamePhase.CAMPAIGN_VICTORY, engine.phase)
+        assertFalse(engine.director.boss.active)
+        var activeEnemyProjectiles = 0
+        for (i in 0 until engine.director.projectiles.capacity) {
+            val p = engine.director.projectiles.items[i]
+            if (p.active && !p.fromPlayer) activeEnemyProjectiles++
+        }
+        assertEquals(0, activeEnemyProjectiles)
+    }
 }

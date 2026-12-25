@@ -129,18 +129,45 @@ data class RealmSpec(
 }
 
 data class SimInput(
-    val moveX: Float = 0f,
-    val moveY: Float = 0f,
-    val fireHeld: Boolean = false,
-    val claimPressed: Boolean = false,
-    val swoopTapped: Boolean = false,
-    val tetherActive: Boolean = false,
-    val tetherDeltaX: Float = 0f,
-    val tetherDeltaY: Float = 0f,
-    val blastPressed: Boolean = false,
-    val autoFireEnabled: Boolean = true,
-    val autoClaimEnabled: Boolean = false,
-)
+    var moveX: Float = 0f,
+    var moveY: Float = 0f,
+    var fireHeld: Boolean = false,
+    var claimPressed: Boolean = false,
+    var swoopTapped: Boolean = false,
+    var tetherActive: Boolean = false,
+    var tetherDeltaX: Float = 0f,
+    var tetherDeltaY: Float = 0f,
+    var blastPressed: Boolean = false,
+    var autoFireEnabled: Boolean = true,
+    var autoClaimEnabled: Boolean = false,
+) {
+    fun set(
+        moveX: Float = 0f,
+        moveY: Float = 0f,
+        fireHeld: Boolean = false,
+        claimPressed: Boolean = false,
+        swoopTapped: Boolean = false,
+        tetherActive: Boolean = false,
+        tetherDeltaX: Float = 0f,
+        tetherDeltaY: Float = 0f,
+        blastPressed: Boolean = false,
+        autoFireEnabled: Boolean = true,
+        autoClaimEnabled: Boolean = false,
+    ): SimInput {
+        this.moveX = moveX
+        this.moveY = moveY
+        this.fireHeld = fireHeld
+        this.claimPressed = claimPressed
+        this.swoopTapped = swoopTapped
+        this.tetherActive = tetherActive
+        this.tetherDeltaX = tetherDeltaX
+        this.tetherDeltaY = tetherDeltaY
+        this.blastPressed = blastPressed
+        this.autoFireEnabled = autoFireEnabled
+        this.autoClaimEnabled = autoClaimEnabled
+        return this
+    }
+}
 
 enum class SimEventType {
     ORB_BOUNCE,

@@ -78,22 +78,35 @@ object GameUiPrimitives {
 
     fun drawButtonFilled(
         shapes: ShapeRenderer,
-        rect: RectBounds,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
         bg: Color,
         border: Color? = null,
         radius: Float = 12f,
     ) {
         if (border != null) {
-            drawRoundedRectFilled(shapes, rect.x - 1.5f, rect.y - 1.5f, rect.w + 3f, rect.h + 3f, radius + 1.5f, border)
+            drawRoundedRectFilled(shapes, x - 1.5f, y - 1.5f, w + 3f, h + 3f, radius + 1.5f, border)
         }
-        drawRoundedRectFilled(shapes, rect.x, rect.y, rect.w, rect.h, radius, bg)
+        drawRoundedRectFilled(shapes, x, y, w, h, radius, bg)
+    }
+
+    fun drawButtonFilled(
+        shapes: ShapeRenderer,
+        rect: RectBounds,
+        bg: Color,
+        border: Color? = null,
+        radius: Float = 12f,
+    ) {
+        drawButtonFilled(shapes, rect.x, rect.y, rect.w, rect.h, bg, border, radius)
     }
 
     fun drawCenteredText(
         batch: SpriteBatch,
         font: BitmapFont,
         layout: GlyphLayout,
-        text: String,
+        text: CharSequence,
         centerX: Float,
         centerY: Float,
         scale: Float = 1f,
@@ -109,7 +122,7 @@ object GameUiPrimitives {
         batch: SpriteBatch,
         font: BitmapFont,
         layout: GlyphLayout,
-        text: String,
+        text: CharSequence,
         leftX: Float,
         centerY: Float,
         scale: Float = 1f,
@@ -125,7 +138,7 @@ object GameUiPrimitives {
         batch: SpriteBatch,
         font: BitmapFont,
         layout: GlyphLayout,
-        text: String,
+        text: CharSequence,
         rightX: Float,
         centerY: Float,
         scale: Float = 1f,

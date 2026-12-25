@@ -118,9 +118,10 @@ class UiTypographyAndLayoutFitTest {
         assertTrue("$label top out of card: ${rect.y + rect.h} > ${card.y + card.h}", rect.y + rect.h <= card.y + card.h + 0.1f)
     }
 
-    private fun assertTouchFloor(label: String, rect: RectBounds) {
-        assertTrue("$label width ${rect.w} < 48f", rect.w >= 48f)
-        assertTrue("$label height ${rect.h} < 48f", rect.h >= 48f)
+    private fun assertTouchFloor(label: String, rect: RectBounds, minTouchWorld: Float = 48f) {
+        val floor = maxOf(48f, minTouchWorld)
+        assertTrue("$label width ${rect.w} < $floor", rect.w >= floor - 0.05f)
+        assertTrue("$label height ${rect.h} < $floor", rect.h >= floor - 0.05f)
     }
 
     @Test
@@ -178,14 +179,14 @@ class UiTypographyAndLayoutFitTest {
         for ((name, frame) in testFrames()) {
             // Play Setup
             val setup = ModalLayoutCalculator.playSetup(frame)
-            assertTouchFloor("$name PlaySetup.campTab", setup.campTab)
-            assertTouchFloor("$name PlaySetup.taTab", setup.taTab)
-            assertTouchFloor("$name PlaySetup.modernRect", setup.modernRect)
-            assertTouchFloor("$name PlaySetup.classicRect", setup.classicRect)
-            assertTouchFloor("$name PlaySetup.launchRect", setup.launchRect)
-            assertTouchFloor("$name PlaySetup.closeRect", setup.closeRect)
+            assertTouchFloor("$name PlaySetup.campTab", setup.campTab, frame.minTouchWorld)
+            assertTouchFloor("$name PlaySetup.taTab", setup.taTab, frame.minTouchWorld)
+            assertTouchFloor("$name PlaySetup.modernRect", setup.modernRect, frame.minTouchWorld)
+            assertTouchFloor("$name PlaySetup.classicRect", setup.classicRect, frame.minTouchWorld)
+            assertTouchFloor("$name PlaySetup.launchRect", setup.launchRect, frame.minTouchWorld)
+            assertTouchFloor("$name PlaySetup.closeRect", setup.closeRect, frame.minTouchWorld)
             setup.realmCells.forEachIndexed { idx, cell ->
-                assertTouchFloor("$name PlaySetup.realmCell[$idx]", cell)
+                assertTouchFloor("$name PlaySetup.realmCell[$idx]", cell, frame.minTouchWorld)
                 assertFitsInsideCard("$name PlaySetup.realmCell[$idx]", setup.card, cell)
             }
             assertRectsDoNotOverlap(
@@ -209,13 +210,63 @@ class UiTypographyAndLayoutFitTest {
                 ) + setup.realmCells.mapIndexed { idx, r -> "cell$idx" to r },
             )
 
+            // Sanctuary Lab
+            val sanctuary = ModalLayoutCalculator.sanctuary(frame, sealCount = 3)
+            sanctuary.sealRects.forEachIndexed { idx, r ->
+                assertTouchFloor("$name Sanctuary.seal[$idx]", r, frame.minTouchWorld)
+                assertFitsInsideCard("$name Sanctuary.seal[$idx]", sanctuary.card, r)
+            }
+            assertTouchFloor("$name Sanctuary.skipRect", sanctuary.skipRect, frame.minTouchWorld)
+            assertFitsInsideCard("$name Sanctuary.skipRect", sanctuary.card, sanctuary.skipRect)
+            assertRectsDoNotOverlap(
+                "$name Sanctuary",
+                sanctuary.sealRects.mapIndexed { idx, r -> "seal$idx" to r } + listOf("skip" to sanctuary.skipRect),
+            )
+
+            // Pause
+            val pause = ModalLayoutCalculator.pause(frame)
+            for ((btnName, rect) in listOf(
+                "resume" to pause.rResume,
+                "restart" to pause.rRestart,
+                "settings" to pause.rSettings,
+                "menu" to pause.rMenu,
+            )) {
+                assertTouchFloor("$name Pause.$btnName", rect, frame.minTouchWorld)
+                assertFitsInsideCard("$name Pause.$btnName", pause.card, rect)
+            }
+            assertRectsDoNotOverlap(
+                "$name Pause",
+                listOf(
+                    "resume" to pause.rResume,
+                    "restart" to pause.rRestart,
+                    "settings" to pause.rSettings,
+                    "menu" to pause.rMenu,
+                ),
+            )
+
+            // Confirm
+            val confirm = ModalLayoutCalculator.confirm(frame)
+            assertTouchFloor("$name Confirm.stay", confirm.stayRect, frame.minTouchWorld)
+            assertTouchFloor("$name Confirm.confirm", confirm.confirmRect, frame.minTouchWorld)
+            assertFitsInsideCard("$name Confirm.stay", confirm.card, confirm.stayRect)
+            assertFitsInsideCard("$name Confirm.confirm", confirm.card, confirm.confirmRect)
+            assertRectsDoNotOverlap("$name Confirm", listOf("stay" to confirm.stayRect, "confirm" to confirm.confirmRect))
+
+            // End
+            val end = ModalLayoutCalculator.end(frame)
+            assertTouchFloor("$name End.again", end.againRect, frame.minTouchWorld)
+            assertTouchFloor("$name End.menu", end.menuRect, frame.minTouchWorld)
+            assertFitsInsideCard("$name End.again", end.card, end.againRect)
+            assertFitsInsideCard("$name End.menu", end.card, end.menuRect)
+            assertRectsDoNotOverlap("$name End", listOf("again" to end.againRect, "menu" to end.menuRect))
+
             // High Scores
             val hs = ModalLayoutCalculator.highScores(frame)
-            assertTouchFloor("$name HighScores.tabModern", hs.tabModern)
-            assertTouchFloor("$name HighScores.tabClassic", hs.tabClassic)
-            assertTouchFloor("$name HighScores.tabMedals", hs.tabMedals)
-            assertTouchFloor("$name HighScores.resetRect", hs.resetRect)
-            assertTouchFloor("$name HighScores.closeRect", hs.closeRect)
+            assertTouchFloor("$name HighScores.tabModern", hs.tabModern, frame.minTouchWorld)
+            assertTouchFloor("$name HighScores.tabClassic", hs.tabClassic, frame.minTouchWorld)
+            assertTouchFloor("$name HighScores.tabMedals", hs.tabMedals, frame.minTouchWorld)
+            assertTouchFloor("$name HighScores.resetRect", hs.resetRect, frame.minTouchWorld)
+            assertTouchFloor("$name HighScores.closeRect", hs.closeRect, frame.minTouchWorld)
             assertRectsDoNotOverlap(
                 "$name HighScores",
                 listOf(
@@ -236,12 +287,12 @@ class UiTypographyAndLayoutFitTest {
             // Settings
             val settings = ModalLayoutCalculator.settings(frame)
             settings.allRowRects.forEachIndexed { idx, r ->
-                assertTouchFloor("$name Settings.row[$idx]", r)
+                assertTouchFloor("$name Settings.row[$idx]", r, frame.minTouchWorld)
                 assertFitsInsideCard("$name Settings.row[$idx]", settings.card, r)
             }
-            assertTouchFloor("$name Settings.closeRect", settings.closeRect)
+            assertTouchFloor("$name Settings.closeRect", settings.closeRect, frame.minTouchWorld)
             assertFitsInsideCard("$name Settings.closeRect", settings.card, settings.closeRect)
-            assertTouchFloor("$name Settings.modalCloseX", settings.modalCloseX)
+            assertTouchFloor("$name Settings.modalCloseX", settings.modalCloseX, frame.minTouchWorld)
             assertFitsInsideCard("$name Settings.modalCloseX", settings.card, settings.modalCloseX)
             val titleBot = settings.titleY - CrucibleTypography.worldUnits(CrucibleTypography.MODAL_TITLE) * 0.5f
             val headerTop = settings.headerY + CrucibleTypography.worldUnits(CrucibleTypography.SUBTITLE) * 0.5f
@@ -259,10 +310,10 @@ class UiTypographyAndLayoutFitTest {
             val about = ModalLayoutCalculator.about(frame)
             assertEquals("$name About card width", 500f, about.card.w, 0.1f)
             assertEquals("$name About trust pill width", 400f, about.trustPill.w, 0.1f)
-            assertTouchFloor("$name About.privacyRect", about.privacyRect)
-            assertTouchFloor("$name About.rateRect", about.rateRect)
-            assertTouchFloor("$name About.closeRect", about.closeRect)
-            assertTouchFloor("$name About.modalCloseX", about.modalCloseX)
+            assertTouchFloor("$name About.privacyRect", about.privacyRect, frame.minTouchWorld)
+            assertTouchFloor("$name About.rateRect", about.rateRect, frame.minTouchWorld)
+            assertTouchFloor("$name About.closeRect", about.closeRect, frame.minTouchWorld)
+            assertTouchFloor("$name About.modalCloseX", about.modalCloseX, frame.minTouchWorld)
             assertFitsInsideCard("$name About.trustPill", about.card, about.trustPill)
             assertFitsInsideCard("$name About.privacyRect", about.card, about.privacyRect)
             assertFitsInsideCard("$name About.rateRect", about.card, about.rateRect)
@@ -367,8 +418,8 @@ class UiTypographyAndLayoutFitTest {
             }
 
             // Sanctuary Lab
-            val sanctCard = UiLayoutCalculator.standardModalCard(frame, desiredW = 420f, desiredH = 440f)
-            val sanctInnerW = sanctCard.w - 36f
+            val sanct = ModalLayoutCalculator.sanctuary(frame, sealCount = 3)
+            val sanctInnerW = sanct.innerW
             assertFits("$name Sanctuary Title", "SANCTUARY LAB", CrucibleTypography.MODAL_TITLE, sanctInnerW)
             assertFits("$name Sanctuary Sub", "Bind 1 Permanent Seal for Run", CrucibleTypography.SUBTITLE, sanctInnerW)
             for (seal in SanctuarySeal.entries) {
@@ -377,9 +428,9 @@ class UiTypographyAndLayoutFitTest {
             }
 
             // Confirm Modal
-            val confirmCard = UiLayoutCalculator.confirmModalCard(frame)
-            val confirmInnerW = confirmCard.w - 40f
-            val confirmBtnW = (confirmInnerW - 12f) * 0.5f
+            val confirm = ModalLayoutCalculator.confirm(frame)
+            val confirmInnerW = confirm.card.w - confirm.pad * 2f
+            val confirmBtnW = confirm.stayRect.w
             for (title in listOf("RESTART RUN?", "LEAVE TO MENU?", "RESET ALL SCORES?")) {
                 assertFits("$name Confirm Title", title, CrucibleTypography.MODAL_TITLE, confirmInnerW)
             }
@@ -396,8 +447,8 @@ class UiTypographyAndLayoutFitTest {
             }
 
             // End Modal
-            val endCard = UiLayoutCalculator.endModalCard(frame)
-            val endInnerW = endCard.w - 44f
+            val end = ModalLayoutCalculator.end(frame)
+            val endInnerW = end.innerW
             for (title in listOf("AETHERIS RESTORED!", "TIME ATTACK COMPLETE", "ORB SHATTERED")) {
                 assertFits("$name End Title", title, CrucibleTypography.MODAL_TITLE, endInnerW)
             }

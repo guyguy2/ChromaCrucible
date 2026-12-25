@@ -14,6 +14,7 @@ import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
 class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var firstFrameRendered: Boolean = false
+    private var platformBridge: AndroidPlatformBridge? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -58,6 +59,7 @@ class AndroidLauncher : AndroidApplication() {
         val bridge = AndroidPlatformBridge(this) {
             firstFrameRendered = true
         }
+        platformBridge = bridge
         initialize(ChromaCrucibleGdxGame(platformBridge = bridge), config)
 
         val decorView = window.decorView
@@ -84,6 +86,11 @@ class AndroidLauncher : AndroidApplication() {
             view.onApplyWindowInsets(windowInsets)
         }
         decorView.requestApplyInsets()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        platformBridge?.refreshSystemReducedMotion()
     }
 
     companion object {

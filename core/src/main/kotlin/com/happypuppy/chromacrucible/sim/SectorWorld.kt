@@ -215,11 +215,46 @@ class SectorWorld(val realm: RealmSpec) {
         return SectorRadarHint(needUp, needDown, upMask, downMask)
     }
 
+    fun computeRadarHintMask(
+        currentTier: SectorTier,
+        needR: Boolean,
+        needG: Boolean,
+        needB: Boolean,
+    ): Int {
+        val currentIdx = tierIndex(currentTier)
+        var resultMask = 0
+        for (i in layers.indices) {
+            if (i == currentIdx) continue
+            val colors = layers[i].allowedColors
+            var neededOnLayer = false
+            for (cIdx in colors.indices) {
+                val c = colors[cIdx]
+                if ((c == PigmentColor.RED && needR) ||
+                    (c == PigmentColor.GREEN && needG) ||
+                    (c == PigmentColor.BLUE && needB)
+                ) {
+                    neededOnLayer = true
+                    break
+                }
+            }
+            if (neededOnLayer) {
+                resultMask = if (i < currentIdx) {
+                    resultMask or RADAR_NEED_UP
+                } else {
+                    resultMask or RADAR_NEED_DOWN
+                }
+            }
+        }
+        return resultMask
+    }
+
     companion object {
         const val SECTOR_WIDTH = 2880f
         const val HALF_SECTOR_WIDTH = 1440f
         const val SECTOR_HEIGHT = 540f
         const val CONDUIT_CAPTURE_HALF_WIDTH = 26f
+        const val RADAR_NEED_UP = 1 shl 0
+        const val RADAR_NEED_DOWN = 1 shl 1
 
         fun wrapX(x: Float): Float {
             var v = x % SECTOR_WIDTH

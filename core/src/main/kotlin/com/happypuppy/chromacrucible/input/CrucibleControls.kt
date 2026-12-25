@@ -17,6 +17,7 @@ import com.happypuppy.chromacrucible.ui.GameUiPrimitives
 import com.happypuppy.chromacrucible.ui.GameplayControlGeometry
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.pow
 
 class CrucibleControls {
     private var movePointerId: Int = -1
@@ -49,6 +50,9 @@ class CrucibleControls {
     private var touchFireHeld: Boolean = false
 
     private val layout = GlyphLayout()
+    private val scratchInput = SimInput()
+    private var lastBlastCharges: Int = -1
+    private var cachedBlastLabel: String = "BLAST 0"
 
     fun reset() {
         movePointerId = -1
@@ -228,8 +232,9 @@ class CrucibleControls {
         }
         if (scheme == ControlScheme.RELATIVE_DRAG && movePointerId != -1) {
             // Gently decay relative drag delta toward zero if thumb pauses
-            touchAxisX *= 0.88f
-            touchAxisY *= 0.88f
+            val decay = computeDragDecay(dt)
+            touchAxisX *= decay
+            touchAxisY *= decay
             if (abs(touchAxisX) < 0.04f) touchAxisX = 0f
             if (abs(touchAxisY) < 0.04f) touchAxisY = 0f
         }
@@ -261,7 +266,7 @@ class CrucibleControls {
         tetherDeltaX = 0f
         tetherDeltaY = 0f
 
-        return SimInput(
+        return scratchInput.set(
             moveX = normX,
             moveY = normY,
             fireHeld = touchFireHeld || keyFire,
@@ -344,12 +349,17 @@ class CrucibleControls {
         val compactScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_CONTROL_COMPACT)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SWOOP", geo.swoopPad.cx, geo.swoopPad.cy, primaryScale, GameUiPalette.TEXT_PRIMARY)
 
+        if (blastCharges != lastBlastCharges) {
+            lastBlastCharges = blastCharges
+            cachedBlastLabel = "BLAST $blastCharges"
+        }
+
         if (autoFireEnabled) {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "BLAST $blastCharges", geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, blastPrimaryScale, GameUiPalette.TEXT_PRIMARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, cachedBlastLabel, geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, blastPrimaryScale, GameUiPalette.TEXT_PRIMARY)
         } else {
             GameUiPrimitives.drawCenteredText(batch, font, layout, "FIRE", geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, primaryScale, GameUiPalette.TEXT_PRIMARY)
             geo.secondaryBlastPad?.let { sec ->
-                GameUiPrimitives.drawCenteredText(batch, font, layout, "BLAST $blastCharges", sec.cx, sec.cy, compactScale, GameUiPalette.TEXT_PRIMARY)
+                GameUiPrimitives.drawCenteredText(batch, font, layout, cachedBlastLabel, sec.cx, sec.cy, compactScale, GameUiPalette.TEXT_PRIMARY)
             }
         }
 
@@ -400,5 +410,9 @@ class CrucibleControls {
     private fun drawPadRing(shapes: ShapeRenderer, cx: Float, cy: Float, r: Float, accent: Color, active: Boolean) {
         shapes.setColor(accent.r, accent.g, accent.b, if (active) 0.95f else 0.65f)
         shapes.circle(cx, cy, r, 32)
+    }
+
+    companion object {
+        internal fun computeDragDecay(dt: Float): Float = 0.88f.pow(dt.coerceAtLeast(0f) * 60f)
     }
 }

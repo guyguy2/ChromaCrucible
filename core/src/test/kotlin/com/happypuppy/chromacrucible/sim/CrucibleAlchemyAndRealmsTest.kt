@@ -2,6 +2,7 @@ package com.happypuppy.chromacrucible.sim
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -157,5 +158,30 @@ class CrucibleAlchemyAndRealmsTest {
         assertEquals(GamePhase.SANCTUARY_LAB, engine.phase)
         assertTrue(engine.bonusExtraLifeAwarded)
         assertEquals(beforeMax + 1, engine.orb.maxIntegrity)
+    }
+
+    @Test
+    fun buildResumeSnapshotWorksInPausedAndAdvancesRealmInSanctuaryLab() {
+        val engine = CrucibleEngine(404L)
+        engine.startCampaign(PresetMode.MODERN_TOUCH, 1, seed = 404L)
+        engine.pauseIfPlaying()
+        assertEquals(GamePhase.PAUSED, engine.phase)
+
+        val pausedSnap = engine.buildResumeSnapshot()
+        assertNotNull(pausedSnap)
+        assertEquals(1, pausedSnap!!.realmId)
+
+        engine.resumeFromPause()
+        assertEquals(GamePhase.PLAYING, engine.phase)
+
+        repeat(11) { engine.crucible.collectDroplet(PigmentColor.RED) }
+        engine.director.droplets.spawn(SectorTier.UPPER, PigmentColor.RED, engine.familiar.x, engine.familiar.y, 0f, 0f)
+        repeat(100) { engine.stepFrame(1f / 60f, SimInput()) }
+        repeat(20 * 60 + 10) { engine.stepFrame(1f / 60f, SimInput()) }
+        assertEquals(GamePhase.SANCTUARY_LAB, engine.phase)
+
+        val sanctuarySnap = engine.buildResumeSnapshot()
+        assertNotNull(sanctuarySnap)
+        assertEquals(2, sanctuarySnap!!.realmId)
     }
 }

@@ -39,17 +39,23 @@ class CrucibleWorldRenderer(
     private val layout = GlyphLayout()
 
     private var cameraX: Float = 260f
+    private var unwrappedCameraX: Float = 260f
     private var animTime: Float = 0f
+    private var lastBonusSec: Int = -1
+    private var cachedBonusText: String = ""
 
     fun resetCamera(orbX: Float) {
         cameraX = orbX
+        unwrappedCameraX = orbX
     }
 
     fun updateCamera(orbX: Float, orbFacing: Float, dt: Float) {
         animTime += dt
         val desiredX = SectorWorld.wrapX(orbX + orbFacing * 95f)
         val delta = SectorWorld.wrapDeltaX(cameraX, desiredX)
-        cameraX = SectorWorld.wrapX(cameraX + delta * (5.5f * dt).coerceAtMost(1f))
+        val stepX = delta * (5.5f * dt).coerceAtMost(1f)
+        cameraX = SectorWorld.wrapX(cameraX + stepX)
+        unwrappedCameraX += stepX
     }
 
     fun render(
@@ -81,7 +87,7 @@ class CrucibleWorldRenderer(
         val scale = max(worldW / bg.width.toFloat(), worldH / bg.height.toFloat())
         val drawW = bg.width * scale
         val drawH = bg.height * scale
-        val parallax = -((cameraX * 0.25f) % drawW)
+        val parallax = computeParallaxOffset(unwrappedCameraX, drawW)
         var tileX = camLeft + parallax - drawW
         while (tileX < camLeft + worldW + drawW) {
             batch.draw(bg, tileX, camBottom + (worldH - drawH) * 0.5f, drawW, drawH)
@@ -373,12 +379,17 @@ class CrucibleWorldRenderer(
 
         // Bonus Wave banner reminder inside world
         if (engine.phase == GamePhase.BONUS_WAVE) {
+            val bonusSec = engine.bonusWaveTimer.toInt() + 1
+            if (bonusSec != lastBonusSec) {
+                lastBonusSec = bonusSec
+                cachedBonusText = "CHROMATIC HARVEST BONUS! ${bonusSec}s"
+            }
             batch.begin()
             GameUiPrimitives.drawCenteredText(
                 batch,
                 font,
                 layout,
-                "CHROMATIC HARVEST BONUS! ${engine.bonusWaveTimer.toInt() + 1}s",
+                cachedBonusText,
                 worldCamera.position.x,
                 SectorWorld.SECTOR_HEIGHT - 100f,
                 scale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.WORLD_BANNER),
@@ -433,6 +444,18 @@ class CrucibleWorldRenderer(
             AnomalyKind.PRISM_MIRAGE -> batch.setColor(0.75f, 0.52f, 0.99f, 1f)
             AnomalyKind.RIFT_SURGE -> batch.setColor(0.13f, 0.85f, 0.95f, 1f)
             AnomalyKind.STARLIGHT_ELIXIR -> batch.setColor(0.98f, 0.82f, 0.36f, 1f)
+        }
+    }
+
+    companion object {
+        fun computeParallaxOffset(
+            unwrappedCameraX: Float,
+            drawW: Float,
+            factor: Float = 0.25f,
+        ): Float {
+            if (drawW <= 0f) return 0f
+            val raw = -((unwrappedCameraX * factor) % drawW)
+            return if (raw > 0f) raw - drawW else raw
         }
     }
 }

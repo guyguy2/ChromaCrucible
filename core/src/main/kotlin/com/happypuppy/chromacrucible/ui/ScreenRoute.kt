@@ -22,6 +22,148 @@ enum class ScreenRoute {
     ABOUT,
 }
 
+enum class BackKeyDecision {
+    SKIP_SPLASH,
+    PAUSE_GAME,
+    RESUME_GAME,
+    CANCEL_CONFIRM,
+    RETURN_TO_HIGH_SCORES,
+    CLOSE_SUB_MODAL,
+    CONFIRM_MAIN_MENU,
+    REQUEST_MAIN_MENU,
+    UNHANDLED,
+}
+
+class RouteNavigator(initialRoute: ScreenRoute = ScreenRoute.SPLASH) {
+    var route: ScreenRoute = initialRoute
+    var routeBeforeSubModal: ScreenRoute = ScreenRoute.TITLE
+        private set
+    var routeBeforeConfirm: ScreenRoute = ScreenRoute.PAUSED
+        private set
+    var aboutOpenedFromSettings: Boolean = false
+        private set
+
+    fun openPlaySetup() {
+        aboutOpenedFromSettings = false
+        route = ScreenRoute.PLAY_SETUP
+    }
+
+    fun openHighScores() {
+        aboutOpenedFromSettings = false
+        if (route != ScreenRoute.CONFIRM_RESET_SCORES) {
+            routeBeforeSubModal = if (route == ScreenRoute.TITLE || route == ScreenRoute.PAUSED) route else ScreenRoute.TITLE
+        }
+        route = ScreenRoute.HIGH_SCORES
+    }
+
+    fun openSettings() {
+        if (route != ScreenRoute.ABOUT) {
+            routeBeforeSubModal = route
+        }
+        aboutOpenedFromSettings = false
+        route = ScreenRoute.SETTINGS
+    }
+
+    fun openAbout() {
+        if (route == ScreenRoute.SETTINGS) {
+            aboutOpenedFromSettings = true
+        } else {
+            aboutOpenedFromSettings = false
+            routeBeforeSubModal = route
+        }
+        route = ScreenRoute.ABOUT
+    }
+
+    fun closeSubModal() {
+        route = if (route == ScreenRoute.ABOUT && aboutOpenedFromSettings) {
+            aboutOpenedFromSettings = false
+            ScreenRoute.SETTINGS
+        } else if (route == ScreenRoute.PLAY_SETUP || route == ScreenRoute.HIGH_SCORES) {
+            aboutOpenedFromSettings = false
+            ScreenRoute.TITLE
+        } else {
+            aboutOpenedFromSettings = false
+            routeBeforeSubModal
+        }
+    }
+
+    fun requestRestart() {
+        routeBeforeConfirm = route
+        route = ScreenRoute.CONFIRM_RESTART
+    }
+
+    fun requestMainMenu() {
+        routeBeforeConfirm = route
+        route = ScreenRoute.CONFIRM_MAIN_MENU
+    }
+
+    fun cancelConfirm(): ScreenRoute {
+        route = routeBeforeConfirm
+        return route
+    }
+
+    fun backKeyDecision(): BackKeyDecision = when (route) {
+        ScreenRoute.SPLASH -> BackKeyDecision.SKIP_SPLASH
+        ScreenRoute.PLAYING -> BackKeyDecision.PAUSE_GAME
+        ScreenRoute.PAUSED -> BackKeyDecision.RESUME_GAME
+        ScreenRoute.CONFIRM_RESTART, ScreenRoute.CONFIRM_MAIN_MENU -> BackKeyDecision.CANCEL_CONFIRM
+        ScreenRoute.CONFIRM_RESET_SCORES -> BackKeyDecision.RETURN_TO_HIGH_SCORES
+        ScreenRoute.SETTINGS, ScreenRoute.ABOUT, ScreenRoute.PLAY_SETUP, ScreenRoute.HIGH_SCORES -> BackKeyDecision.CLOSE_SUB_MODAL
+        ScreenRoute.LEVEL_COMPLETE, ScreenRoute.GAME_OVER, ScreenRoute.CAMPAIGN_VICTORY -> BackKeyDecision.CONFIRM_MAIN_MENU
+        ScreenRoute.SANCTUARY_LAB -> BackKeyDecision.REQUEST_MAIN_MENU
+        ScreenRoute.TITLE -> BackKeyDecision.UNHANDLED
+    }
+}
+
+fun shouldResetTargetsForModal(route: ScreenRoute): Boolean =
+    route != ScreenRoute.TITLE && route != ScreenRoute.PLAYING && route != ScreenRoute.SPLASH
+
+fun shouldRegisterHudPauseTarget(route: ScreenRoute): Boolean =
+    route == ScreenRoute.PLAYING
+
+class UiHitTargetList<T : Any>(capacity: Int = 28) {
+    private val xs = FloatArray(capacity)
+    private val ys = FloatArray(capacity)
+    private val ws = FloatArray(capacity)
+    private val hs = FloatArray(capacity)
+    private val actions = arrayOfNulls<Any>(capacity)
+    var count: Int = 0
+        private set
+
+    fun clear() {
+        for (i in 0 until count) {
+            actions[i] = null
+        }
+        count = 0
+    }
+
+    fun add(rect: RectBounds, action: T) {
+        add(rect.x, rect.y, rect.w, rect.h, action)
+    }
+
+    fun add(x: Float, y: Float, w: Float, h: Float, action: T) {
+        if (count >= actions.size) return
+        val idx = count++
+        xs[idx] = x
+        ys[idx] = y
+        ws[idx] = w
+        hs[idx] = h
+        actions[idx] = action
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun hitTest(px: Float, py: Float): T? {
+        for (i in count - 1 downTo 0) {
+            val x = xs[i]
+            val y = ys[i]
+            if (px >= x && px <= x + ws[i] && py >= y && py <= y + hs[i]) {
+                return actions[i] as T?
+            }
+        }
+        return null
+    }
+}
+
 data class RectBounds(
     val x: Float,
     val y: Float,
@@ -90,6 +232,7 @@ object UiLayoutCalculator {
     const val CONFIRM_CARD_MAX_W = 480f
     const val END_CARD_MAX_W = 440f
     const val SETTINGS_CARD_MAX_W = 840f
+    const val SETTINGS_CARD_MAX_H = 492f
     const val CARD_MAX_H = 460f
     const val TOUCH_FLOOR_DP = 48f
     const val HUD_UPGRADE_SLOT_W = 66f
@@ -139,7 +282,7 @@ object UiLayoutCalculator {
 
     fun aboutModalCard(frame: UiViewportFrame): RectBounds {
         val w = min(ABOUT_CARD_MAX_W, frame.contentWidth - 24f).coerceAtLeast(320f)
-        val h = min(CARD_MAX_H, min(440f, frame.contentHeight - 20f)).coerceAtLeast(280f)
+        val h = min(CARD_MAX_H, min(456f, frame.contentHeight - 20f)).coerceAtLeast(280f)
         return RectBounds(
             x = frame.centerX - w * 0.5f,
             y = frame.centerY - h * 0.5f,
@@ -187,10 +330,12 @@ object UiLayoutCalculator {
 
     fun settingsModalCard(frame: UiViewportFrame): RectBounds {
         val w = min(SETTINGS_CARD_MAX_W, frame.contentWidth - 24f).coerceAtLeast(320f)
-        val h = min(CARD_MAX_H, frame.contentHeight - 16f).coerceAtLeast(280f)
+        val desiredH = if (frame.minTouchWorld > 54f) SETTINGS_CARD_MAX_H else CARD_MAX_H
+        val h = min(desiredH, frame.contentHeight - 12f).coerceAtLeast(280f)
+        val safeCenterY = (frame.contentBottom + frame.contentTop) * 0.5f
         return RectBounds(
             x = frame.centerX - w * 0.5f,
-            y = frame.centerY - h * 0.5f,
+            y = safeCenterY - h * 0.5f,
             w = w,
             h = h,
         )

@@ -27,6 +27,13 @@ class AndroidPlatformBridge(
     @Volatile
     private var hasAppliedInsets: Boolean = false
 
+    @Volatile
+    private var cachedSystemReducedMotion: Boolean = false
+
+    init {
+        refreshSystemReducedMotion()
+    }
+
     override val appVersionName: String = BuildConfig.VERSION_NAME
     override val appVersionCode: Int = BuildConfig.VERSION_CODE
     override val privacyPolicyUrl: String = "https://guyguy2.github.io/ChromaCrucible/privacy.html"
@@ -51,7 +58,7 @@ class AndroidPlatformBridge(
     }
 
     override fun gdxUnitsPerDp(): Float =
-        appContext.resources.displayMetrics.density.coerceAtLeast(1f)
+        activity.resources.displayMetrics.density.coerceAtLeast(1f)
 
     override fun safeAreaInsets(): SafeAreaInsets {
         if (hasAppliedInsets) return cachedInsets
@@ -75,18 +82,19 @@ class AndroidPlatformBridge(
         )
     }
 
-    override fun isSystemReducedMotion(): Boolean {
-        val animScale = try {
+    fun refreshSystemReducedMotion() {
+        cachedSystemReducedMotion = try {
             Settings.Global.getFloat(
                 appContext.contentResolver,
                 Settings.Global.ANIMATOR_DURATION_SCALE,
                 1.0f,
-            )
+            ) == 0f
         } catch (_: Exception) {
-            1.0f
+            false
         }
-        return animScale == 0f
     }
+
+    override fun isSystemReducedMotion(): Boolean = cachedSystemReducedMotion
 
     override fun vibrate(kind: HapticKind) {
         val vib = vibrator ?: return

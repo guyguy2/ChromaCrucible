@@ -35,6 +35,9 @@ interface PlatformBridge {
 
     fun isSystemReducedMotion(): Boolean
 
+    /** Refreshes cached platform metrics (safe-area insets, reduced motion) on lifecycle/resize boundaries. */
+    fun refreshMetrics() {}
+
     fun vibrate(kind: HapticKind)
 
     fun openStoreReview()

@@ -6,6 +6,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToLong
 import kotlin.math.sin
 
 class FixedTimestepDriver(
@@ -79,8 +80,24 @@ class CrucibleEngine(
         private set
     var realmElapsedMs: Long = 0L
         private set
+    private var realmElapsedSec: Double = 0.0
+    private var runElapsedSec: Double = 0.0
     var lastEarnedMedal: ParMedal = ParMedal.NONE
         private set
+
+    private var pendingClaim: Boolean = false
+    private var pendingBlast: Boolean = false
+    private var pendingSwoop: Boolean = false
+    private var pendingTetherDeltaX: Float = 0f
+    private var pendingTetherDeltaY: Float = 0f
+
+    private fun clearPendingInputs() {
+        pendingClaim = false
+        pendingBlast = false
+        pendingSwoop = false
+        pendingTetherDeltaX = 0f
+        pendingTetherDeltaY = 0f
+    }
 
     var bonusWaveTimer: Float = 0f
         private set
@@ -118,6 +135,7 @@ class CrucibleEngine(
             score = resumeSnapshot.score
             sealsMask = resumeSnapshot.sealsMask
             runElapsedMs = resumeSnapshot.campaignElapsedMs
+            runElapsedSec = resumeSnapshot.campaignElapsedMs / 1000.0
             loadRealm(resumeSnapshot.realmId, seed, resetOrb = true)
             orb.maxIntegrity = max(orb.maxIntegrity, resumeSnapshot.maxIntegrity)
             orb.integrity = resumeSnapshot.integrity.coerceIn(1, orb.maxIntegrity)
@@ -128,6 +146,7 @@ class CrucibleEngine(
             score = 0
             sealsMask = 0
             runElapsedMs = 0L
+            runElapsedSec = 0.0
             loadRealm(startRealmId.coerceIn(1, 8), seed, resetOrb = true)
         }
         phase = GamePhase.PLAYING
@@ -143,6 +162,7 @@ class CrucibleEngine(
         score = 0
         sealsMask = 0
         runElapsedMs = 0L
+        runElapsedSec = 0.0
         loadRealm(realmId.coerceIn(1, 8), seed, resetOrb = true)
         phase = GamePhase.PLAYING
     }
@@ -156,6 +176,7 @@ class CrucibleEngine(
         score = 0
         sealsMask = 0
         runElapsedMs = 0L
+        runElapsedSec = 0.0
         sprintEndRealm = 3
         loadRealm(1, seed, resetOrb = true)
         phase = GamePhase.PLAYING
@@ -166,6 +187,7 @@ class CrucibleEngine(
             phaseBeforePause = phase
             phase = GamePhase.PAUSED
             driver.reset()
+            clearPendingInputs()
         }
     }
 
@@ -180,6 +202,7 @@ class CrucibleEngine(
     fun returnToReady() {
         phase = GamePhase.READY
         driver.reset()
+        clearPendingInputs()
     }
 
     fun buildResumeSnapshot(): CampaignResumeSnapshot? {
@@ -187,8 +210,13 @@ class CrucibleEngine(
         if (phase == GamePhase.GAME_OVER || phase == GamePhase.CAMPAIGN_VICTORY || phase == GamePhase.READY) {
             return null
         }
+        val resumeRealmId = if (phase == GamePhase.SANCTUARY_LAB) {
+            (currentRealmIndex + 1).coerceAtMost(8)
+        } else {
+            currentRealmIndex
+        }
         return CampaignResumeSnapshot(
-            realmId = currentRealmIndex,
+            realmId = resumeRealmId,
             presetMode = presetMode,
             score = score,
             integrity = orb.integrity,
@@ -206,6 +234,7 @@ class CrucibleEngine(
         world = SectorWorld(realmSpec)
         rng.reset(seed)
         realmElapsedMs = 0L
+        realmElapsedSec = 0.0
         lastEarnedMedal = ParMedal.NONE
         worldRepaintDelayTimer = 0f
         smartBlastWaveTimer = 0f
@@ -233,6 +262,7 @@ class CrucibleEngine(
         particles.clear()
         floatingTexts.clear()
         driver.reset()
+        clearPendingInputs()
     }
 
     fun selectSanctuarySeal(seal: SanctuarySeal) {
@@ -274,19 +304,39 @@ class CrucibleEngine(
     fun stepFrame(rawDt: Float, input: SimInput) {
         events.clear()
         if (phase != GamePhase.PLAYING && phase != GamePhase.BONUS_WAVE) return
+        if (input.claimPressed) pendingClaim = true
+        if (input.blastPressed) pendingBlast = true
+        if (input.swoopTapped) pendingSwoop = true
+        pendingTetherDeltaX += input.tetherDeltaX
+        pendingTetherDeltaY += input.tetherDeltaY
         driver.advance(rawDt) { dt ->
+            val claim = pendingClaim
+            val blast = pendingBlast
+            val swoop = pendingSwoop
+            val tdx = pendingTetherDeltaX
+            val tdy = pendingTetherDeltaY
+            clearPendingInputs()
             when (phase) {
-                GamePhase.PLAYING -> stepPlaying(dt, input)
-                GamePhase.BONUS_WAVE -> stepBonusWave(dt, input)
+                GamePhase.PLAYING -> stepPlaying(dt, input, claim, blast, swoop, tdx, tdy)
+                GamePhase.BONUS_WAVE -> stepBonusWave(dt, input, swoop, tdx, tdy)
                 else -> Unit
             }
         }
     }
 
-    private fun stepPlaying(dt: Float, input: SimInput) {
-        val stepMs = (dt * 1000f).toLong().coerceAtLeast(16L)
-        realmElapsedMs += stepMs
-        runElapsedMs += stepMs
+    private fun stepPlaying(
+        dt: Float,
+        input: SimInput,
+        claimPressed: Boolean,
+        blastPressed: Boolean,
+        swoopTapped: Boolean,
+        tetherDeltaX: Float,
+        tetherDeltaY: Float,
+    ) {
+        realmElapsedSec += dt.toDouble()
+        runElapsedSec += dt.toDouble()
+        realmElapsedMs = (realmElapsedSec * 1000.0).roundToLong()
+        runElapsedMs = (runElapsedSec * 1000.0).roundToLong()
 
         if (smartBlastWaveTimer > 0f) {
             smartBlastWaveTimer = max(0f, smartBlastWaveTimer - dt)
@@ -332,7 +382,7 @@ class CrucibleEngine(
         }
 
         // Upgrade claim (manual or auto)
-        if (upgradeBar.cursorSlot > 0 && (input.claimPressed || input.autoClaimEnabled)) {
+        if (upgradeBar.cursorSlot > 0 && (claimPressed || input.autoClaimEnabled)) {
             when (val res = upgradeBar.claim(orb, familiar, presetMode)) {
                 is ClaimOutcome.Activated -> {
                     if (res.bonusScore > 0) addScaledScore(res.bonusScore)
@@ -344,12 +394,13 @@ class CrucibleEngine(
         }
 
         // Smart Blast trigger
-        if (input.blastPressed && orb.smartBlastCharges > 0) {
+        if (blastPressed && orb.smartBlastCharges > 0) {
             triggerSmartBlast()
+            if (phase != GamePhase.PLAYING) return
         }
 
         // Familiar Swoop & physics (Alembic retains 100% left-stick control)
-        if (input.swoopTapped && familiar.active) {
+        if (swoopTapped && familiar.active) {
             if (FamiliarPhysics.triggerSwoop(familiar, orb, director.droplets, director.pickups)) {
                 events.push(SimEventType.FAMILIAR_SWOOP, familiar.x, familiar.y)
             }
@@ -361,8 +412,8 @@ class CrucibleEngine(
             droplets = director.droplets,
             sealsMask = sealsMask,
             tetherActive = input.tetherActive,
-            tetherDeltaX = input.tetherDeltaX,
-            tetherDeltaY = input.tetherDeltaY,
+            tetherDeltaX = tetherDeltaX,
+            tetherDeltaY = tetherDeltaY,
             dt = dt,
         )
 
@@ -378,6 +429,7 @@ class CrucibleEngine(
 
         // Collisions
         resolveProjectileCollisions()
+        if (phase != GamePhase.PLAYING) return
         resolveDropletCatching()
         resolvePickupCollection()
         resolveOrbHazards()
@@ -394,12 +446,18 @@ class CrucibleEngine(
         }
     }
 
-    private fun stepBonusWave(dt: Float, input: SimInput) {
+    private fun stepBonusWave(
+        dt: Float,
+        input: SimInput,
+        swoopTapped: Boolean,
+        tetherDeltaX: Float,
+        tetherDeltaY: Float,
+    ) {
         bonusWaveTimer -= dt
         val currentLayer = world.layerFor(orb.currentTier)
         OrbPhysics.step(orb, currentLayer, presetMode, input.moveX, input.moveY, dt)
 
-        if (input.swoopTapped && familiar.active) {
+        if (swoopTapped && familiar.active) {
             if (FamiliarPhysics.triggerSwoop(familiar, orb, director.droplets, director.pickups)) {
                 events.push(SimEventType.FAMILIAR_SWOOP, familiar.x, familiar.y)
             }
@@ -411,8 +469,8 @@ class CrucibleEngine(
             droplets = director.droplets,
             sealsMask = sealsMask,
             tetherActive = input.tetherActive,
-            tetherDeltaX = input.tetherDeltaX,
-            tetherDeltaY = input.tetherDeltaY,
+            tetherDeltaX = tetherDeltaX,
+            tetherDeltaY = tetherDeltaY,
             dt = dt,
         )
 
@@ -659,6 +717,7 @@ class CrucibleEngine(
         spawnSplashParticles(boss.tier.index, boss.x, boss.y, null, 4)
         if (boss.hp <= 0) {
             boss.active = false
+            director.projectiles.clear()
             val pts = addScaledScore(EnemyKind.MALAKOR_ARCHON.points)
             floatingTexts.spawn(boss.tier.index, boss.x, boss.y + 30f, "+$pts", 0.2f, 0.95f, 0.7f, life = 1.4f)
             events.push(SimEventType.BOSS_DEFEATED, boss.x, boss.y)

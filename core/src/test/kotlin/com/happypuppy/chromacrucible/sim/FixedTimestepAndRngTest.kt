@@ -1,5 +1,6 @@
 package com.happypuppy.chromacrucible.sim
 
+import com.happypuppy.chromacrucible.input.CrucibleControls
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -118,5 +119,92 @@ class FixedTimestepAndRngTest {
             assertFalse("${f.name} must not import androidx.*", text.contains("import androidx."))
             assertFalse("${f.name} must not import com.badlogic.gdx.*", text.contains("import com.badlogic.gdx."))
         }
+    }
+
+    @Test
+    fun highRefreshZeroSubstepLatchesOneShotInputs() {
+        val engine = CrucibleEngine(401L)
+        engine.startCampaign(PresetMode.MODERN_TOUCH, 1, seed = 401L)
+        engine.orb.smartBlastCharges = 2
+        engine.director.droplets.clear()
+        engine.director.droplets.spawn(
+            SectorTier.UPPER,
+            PigmentColor.RED,
+            engine.familiar.x + 120f,
+            engine.familiar.y,
+            0f,
+            0f,
+        )
+
+        // First 120 Hz frame executes 0 fixed substeps, latching one-shot triggers
+        engine.stepFrame(1f / 120f, SimInput(blastPressed = true, swoopTapped = true, autoFireEnabled = false))
+        assertEquals(2, engine.orb.smartBlastCharges)
+        assertEquals(FamiliarControlMode.ORBIT, engine.familiar.controlMode)
+
+        // Second 120 Hz frame executes 1 fixed substep and consumes the latched triggers once
+        engine.stepFrame(1f / 120f, SimInput(autoFireEnabled = false))
+        assertEquals(1, engine.orb.smartBlastCharges)
+        assertEquals(FamiliarControlMode.SWOOP_DASH, engine.familiar.controlMode)
+
+        var blastEvents = 0
+        var swoopEvents = 0
+        for (i in 0 until engine.events.count) {
+            when (engine.events.get(i).type) {
+                SimEventType.SMART_BLAST -> blastEvents++
+                SimEventType.FAMILIAR_SWOOP -> swoopEvents++
+                else -> Unit
+            }
+        }
+        assertEquals(1, blastEvents)
+        assertEquals(1, swoopEvents)
+    }
+
+    @Test
+    fun frameHitchDeduplicatesOneShotInputsAcrossSubsteps() {
+        val engine = CrucibleEngine(402L)
+        engine.startCampaign(PresetMode.MODERN_TOUCH, 1, seed = 402L)
+        engine.orb.smartBlastCharges = 2
+
+        // Multi-substep hitch frame must consume blastPressed only on the first substep
+        engine.stepFrame(3f / 60f, SimInput(blastPressed = true, autoFireEnabled = false))
+        assertEquals(1, engine.orb.smartBlastCharges)
+
+        var blastEvents = 0
+        for (i in 0 until engine.events.count) {
+            if (engine.events.get(i).type == SimEventType.SMART_BLAST) blastEvents++
+        }
+        assertEquals(1, blastEvents)
+    }
+
+    @Test
+    fun relativeDragDecayIsFramerateIndependent() {
+        val at60Hz = CrucibleControls.computeDragDecay(1f / 60f)
+        assertEquals(0.88f, at60Hz, 1e-4f)
+
+        val at120Hz = CrucibleControls.computeDragDecay(1f / 120f)
+        assertEquals(0.88f, at120Hz * at120Hz, 1e-4f)
+
+        assertEquals(1f, CrucibleControls.computeDragDecay(0f), 1e-5f)
+    }
+
+    @Test
+    fun timeAttackStopwatchMatchesTenSecondsWithinOneMillisecond() {
+        val engine = CrucibleEngine(403L)
+        engine.startTimeAttackRealm(1, seed = 403L)
+        engine.orb.invulnTimer = 30f
+
+        repeat(600) {
+            engine.stepFrame(1f / 60f, SimInput(autoFireEnabled = false))
+        }
+
+        assertEquals(GamePhase.PLAYING, engine.phase)
+        assertTrue(
+            "Expected realmElapsedMs in 9999..10001, got ${engine.realmElapsedMs}",
+            engine.realmElapsedMs in 9_999L..10_001L,
+        )
+        assertTrue(
+            "Expected runElapsedMs in 9999..10001, got ${engine.runElapsedMs}",
+            engine.runElapsedMs in 9_999L..10_001L,
+        )
     }
 }

@@ -12,6 +12,8 @@ import org.robovm.objc.ObjCClass
 class IOSLauncher : IOSApplication.Delegate() {
     internal var iosApplication: IOSApplication? = null
         private set
+    internal var platformBridge: IosPlatformBridge? = null
+        private set
 
     override fun createApplication(): IOSApplication {
         val config = IOSApplicationConfiguration().apply {
@@ -31,10 +33,16 @@ class IOSLauncher : IOSApplication.Delegate() {
             iosAppProvider = { iosApplication },
             appleAppId = APPLE_APP_ID,
         )
+        platformBridge = bridge
         return IOSApplication(
             ChromaCrucibleGdxGame(platformBridge = bridge),
             config,
         ).also { iosApplication = it }
+    }
+
+    override fun didBecomeActive(application: UIApplication?) {
+        super.didBecomeActive(application)
+        platformBridge?.refreshMetrics()
     }
 
     private fun readBundleVersion(): Pair<String, Int> {

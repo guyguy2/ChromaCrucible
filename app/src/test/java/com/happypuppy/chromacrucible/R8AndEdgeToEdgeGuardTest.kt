@@ -22,6 +22,18 @@ class R8AndEdgeToEdgeGuardTest {
             "AndroidLauncher must use sensorLandscape orientation",
             manifestXml.contains("sensorLandscape"),
         )
+        assertTrue(
+            "AndroidManifest.xml must declare android:appCategory=\"game\"",
+            manifestXml.contains("android:appCategory=\"game\""),
+        )
+        assertTrue(
+            "AndroidLauncher configChanges must include smallestScreenSize",
+            manifestXml.contains("smallestScreenSize"),
+        )
+        assertTrue(
+            "AndroidLauncher configChanges must include density",
+            manifestXml.contains("density"),
+        )
     }
 
     @Test
