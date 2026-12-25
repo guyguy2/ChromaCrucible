@@ -85,9 +85,16 @@ object UiLayoutCalculator {
     const val BASE_WORLD_W = 960f
     const val BASE_WORLD_H = 540f
     const val STANDARD_CARD_MAX_W = 420f
+    const val ABOUT_CARD_MAX_W = 500f
+    const val ABOUT_TRUST_PILL_W = 400f
+    const val CONFIRM_CARD_MAX_W = 480f
+    const val END_CARD_MAX_W = 440f
     const val SETTINGS_CARD_MAX_W = 840f
     const val CARD_MAX_H = 460f
     const val TOUCH_FLOOR_DP = 48f
+    const val HUD_UPGRADE_SLOT_W = 66f
+    const val HUD_UPGRADE_SLOT_GAP = 4f
+    const val HUD_UPGRADE_SLOT_COUNT = 7
 
     fun computeFrame(
         uiWorldW: Float,
@@ -130,6 +137,54 @@ object UiLayoutCalculator {
         )
     }
 
+    fun aboutModalCard(frame: UiViewportFrame): RectBounds {
+        val w = min(ABOUT_CARD_MAX_W, frame.contentWidth - 24f).coerceAtLeast(320f)
+        val h = min(CARD_MAX_H, min(440f, frame.contentHeight - 20f)).coerceAtLeast(280f)
+        return RectBounds(
+            x = frame.centerX - w * 0.5f,
+            y = frame.centerY - h * 0.5f,
+            w = w,
+            h = h,
+        )
+    }
+
+    fun confirmModalCard(frame: UiViewportFrame): RectBounds {
+        val w = min(CONFIRM_CARD_MAX_W, frame.contentWidth - 24f).coerceAtLeast(320f)
+        val h = min(CARD_MAX_H, min(244f, frame.contentHeight - 20f)).coerceAtLeast(210f)
+        return RectBounds(
+            x = frame.centerX - w * 0.5f,
+            y = frame.centerY - h * 0.5f,
+            w = w,
+            h = h,
+        )
+    }
+
+    fun endModalCard(frame: UiViewportFrame): RectBounds {
+        val w = min(END_CARD_MAX_W, frame.contentWidth - 24f).coerceAtLeast(320f)
+        val h = min(CARD_MAX_H, min(360f, frame.contentHeight - 20f)).coerceAtLeast(260f)
+        return RectBounds(
+            x = frame.centerX - w * 0.5f,
+            y = frame.centerY - h * 0.5f,
+            w = w,
+            h = h,
+        )
+    }
+
+    fun computeHudUpgradeBarOriginX(
+        frame: UiViewportFrame,
+        geo: GameplayControlGeometry,
+        leftHandedHud: Boolean,
+    ): Float {
+        val bar = geo.hudBar
+        val pauseRect = geo.pauseButton
+        val clusterLeft = if (leftHandedHud) pauseRect.x + pauseRect.w + 12f else bar.x + 12f
+        val rightEdge = if (leftHandedHud) bar.x + bar.w - 14f else pauseRect.x - 12f
+        val totalSlotsW = HUD_UPGRADE_SLOT_W * HUD_UPGRADE_SLOT_COUNT + HUD_UPGRADE_SLOT_GAP * (HUD_UPGRADE_SLOT_COUNT - 1)
+        val minX = clusterLeft + 176f
+        val maxX = max(minX, rightEdge - 112f - totalSlotsW)
+        return (frame.centerX - totalSlotsW * 0.5f).coerceIn(minX, maxX)
+    }
+
     fun settingsModalCard(frame: UiViewportFrame): RectBounds {
         val w = min(SETTINGS_CARD_MAX_W, frame.contentWidth - 24f).coerceAtLeast(320f)
         val h = min(CARD_MAX_H, frame.contentHeight - 16f).coerceAtLeast(280f)
@@ -147,7 +202,7 @@ object UiLayoutCalculator {
         autoFireEnabled: Boolean,
     ): GameplayControlGeometry {
         val minTouch = frame.minTouchWorld
-        val hudH = max(62f, minTouch + 12f)
+        val hudH = max(64f, minTouch + 12f)
         val hudBar = RectBounds(
             x = frame.contentLeft,
             y = frame.contentTop - hudH,
@@ -166,7 +221,7 @@ object UiLayoutCalculator {
         val minPadDiameter = max(84f, minTouch + 8f)
         val primaryRadius = max(46f, minPadDiameter * 0.5f)
         val claimRadius = max(42f, max(48f, minTouch) * 0.5f)
-        val blastSmallRadius = max(36f, max(48f, minTouch) * 0.5f)
+        val blastSmallRadius = max(42f, max(48f, minTouch) * 0.5f)
 
         val marginX = 24f
         val marginY = 24f

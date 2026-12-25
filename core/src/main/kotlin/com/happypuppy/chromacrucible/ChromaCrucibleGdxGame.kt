@@ -29,6 +29,7 @@ import com.happypuppy.chromacrucible.sim.GameMode
 import com.happypuppy.chromacrucible.sim.GamePhase
 import com.happypuppy.chromacrucible.sim.PresetMode
 import com.happypuppy.chromacrucible.sim.RealmCatalog
+import com.happypuppy.chromacrucible.ui.CrucibleTypography
 import com.happypuppy.chromacrucible.ui.CrucibleUiOverlay
 import com.happypuppy.chromacrucible.ui.GameUiPalette
 import com.happypuppy.chromacrucible.ui.HighScoreTab
@@ -51,7 +52,7 @@ class ChromaCrucibleGdxGame(
     private lateinit var batch: SpriteBatch
     private lateinit var shapes: ShapeRenderer
     private lateinit var font: BitmapFont
-    private var fontScaleFactor: Float = 0.56f
+    private var fontScaleFactor: Float = CrucibleTypography.ARCADE_FONT_SCALE_FACTOR
 
     private lateinit var sprites: CrucibleSprites
     private lateinit var revealShader: ChromaRevealShader
@@ -94,13 +95,13 @@ class ChromaCrucibleGdxGame(
                 setUseIntegerPositions(false)
                 setFixedWidthGlyphs("0123456789")
             }
-            fontScaleFactor = 0.62f
+            fontScaleFactor = CrucibleTypography.ARCADE_FONT_SCALE_FACTOR
         } else {
             font = BitmapFont().apply {
                 region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
                 setFixedWidthGlyphs("0123456789")
             }
-            fontScaleFactor = 1.0f
+            fontScaleFactor = CrucibleTypography.FALLBACK_FONT_SCALE_FACTOR
         }
 
         store = storeFactory()

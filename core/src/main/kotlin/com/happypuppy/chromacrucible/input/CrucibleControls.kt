@@ -11,6 +11,7 @@ import com.happypuppy.chromacrucible.sim.ControlScheme
 import com.happypuppy.chromacrucible.sim.SimInput
 import com.happypuppy.chromacrucible.sim.UpgradeBarState
 import com.happypuppy.chromacrucible.sim.UpgradeSlot
+import com.happypuppy.chromacrucible.ui.CrucibleTypography
 import com.happypuppy.chromacrucible.ui.GameUiPalette
 import com.happypuppy.chromacrucible.ui.GameUiPrimitives
 import com.happypuppy.chromacrucible.ui.GameplayControlGeometry
@@ -338,15 +339,17 @@ class CrucibleControls {
 
         // Pad labels
         batch.begin()
-        val labelScale = fontScaleFactor * 0.72f
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SWOOP", geo.swoopPad.cx, geo.swoopPad.cy, labelScale, GameUiPalette.TEXT_PRIMARY)
+        val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_CONTROL)
+        val blastPrimaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_CONTROL_MEDIUM)
+        val compactScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_CONTROL_COMPACT)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SWOOP", geo.swoopPad.cx, geo.swoopPad.cy, primaryScale, GameUiPalette.TEXT_PRIMARY)
 
         if (autoFireEnabled) {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "BLAST $blastCharges", geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, labelScale * 0.95f, GameUiPalette.TEXT_PRIMARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "BLAST $blastCharges", geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, blastPrimaryScale, GameUiPalette.TEXT_PRIMARY)
         } else {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "FIRE", geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, labelScale, GameUiPalette.TEXT_PRIMARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "FIRE", geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, primaryScale, GameUiPalette.TEXT_PRIMARY)
             geo.secondaryBlastPad?.let { sec ->
-                GameUiPrimitives.drawCenteredText(batch, font, layout, "BLAST $blastCharges", sec.cx, sec.cy, labelScale * 0.82f, GameUiPalette.TEXT_PRIMARY)
+                GameUiPrimitives.drawCenteredText(batch, font, layout, "BLAST $blastCharges", sec.cx, sec.cy, compactScale, GameUiPalette.TEXT_PRIMARY)
             }
         }
 
@@ -359,7 +362,7 @@ class CrucibleControls {
             claimText,
             geo.claimPad.cx,
             geo.claimPad.cy,
-            labelScale * 0.88f,
+            compactScale,
             if (hasUpgradeReady) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_SECONDARY,
         )
         batch.end()

@@ -15,6 +15,7 @@ import com.happypuppy.chromacrucible.sim.GamePhase
 import com.happypuppy.chromacrucible.sim.PickupKind
 import com.happypuppy.chromacrucible.sim.PigmentColor
 import com.happypuppy.chromacrucible.sim.SectorWorld
+import com.happypuppy.chromacrucible.ui.CrucibleTypography
 import com.happypuppy.chromacrucible.ui.GameUiPalette
 import com.happypuppy.chromacrucible.ui.GameUiPrimitives
 import kotlin.math.PI
@@ -364,7 +365,7 @@ class CrucibleWorldRenderer(
                 ft.text,
                 cameraX + dx,
                 ft.y,
-                scale = fontScaleFactor * 0.78f,
+                scale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.WORLD_FLOATING),
                 color = scratchColor,
             )
         }
@@ -380,7 +381,7 @@ class CrucibleWorldRenderer(
                 "CHROMATIC HARVEST BONUS! ${engine.bonusWaveTimer.toInt() + 1}s",
                 worldCamera.position.x,
                 SectorWorld.SECTOR_HEIGHT - 100f,
-                scale = fontScaleFactor * 0.95f,
+                scale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.WORLD_BANNER),
                 color = GameUiPalette.ACCENT_WARN,
             )
             batch.end()
