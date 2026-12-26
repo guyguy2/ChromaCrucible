@@ -162,12 +162,20 @@ class UiLayoutAndTouchTargetTest {
             }
 
             assertTrue(
-                "$name row4 settings y=${t.settingsRect.y} < contentBottom=${frame.contentBottom}",
-                t.settingsRect.y >= frame.contentBottom - 0.05f,
+                "$name timeAttack y=${t.timeAttackRect.y} < contentBottom=${frame.contentBottom}",
+                t.timeAttackRect.y >= frame.contentBottom - 0.05f,
             )
             assertTrue(
-                "$name row4 about y=${t.aboutRect.y} < contentBottom=${frame.contentBottom}",
-                t.aboutRect.y >= frame.contentBottom - 0.05f,
+                "$name top-right settings top=${t.settingsRect.y + t.settingsRect.h} > contentTop=${frame.contentTop}",
+                t.settingsRect.y + t.settingsRect.h <= frame.contentTop + 0.05f,
+            )
+            assertTrue(
+                "$name top-right about right=${t.aboutRect.x + t.aboutRect.w} > contentRight=${frame.contentRight}",
+                t.aboutRect.x + t.aboutRect.w <= frame.contentRight + 0.05f,
+            )
+            assertTrue(
+                "$name top-right highScores left=${t.highScoresRect.x} overlaps hero emblems (vesselRight=${frame.centerX + 12f + t.vesselSize})",
+                t.highScoresRect.x >= frame.centerX + 12f + t.vesselSize + 16f,
             )
             assertTrue(
                 "$name row1 resume top=${resume.y + resume.h} > bestPill.y-6=${t.bestPill.y - 6f}",
@@ -213,14 +221,14 @@ class UiLayoutAndTouchTargetTest {
                 "modern" to setup.modernRect,
                 "classic" to setup.classicRect,
                 "launch" to setup.launchRect,
-                "close" to setup.closeRect,
+                "modalCloseX" to setup.modalCloseX,
             )
             assertModalControls("$name PlaySetup Campaign", setup.card, floor, setupCampaign)
             val setupTimeAttack = listOf(
                 "campTab" to setup.campTab,
                 "taTab" to setup.taTab,
                 "sprint" to setup.launchRect,
-                "close" to setup.closeRect,
+                "modalCloseX" to setup.modalCloseX,
             ) + setup.realmCells.mapIndexed { idx, r -> "cell$idx" to r }
             assertModalControls("$name PlaySetup TimeAttack", setup.card, floor, setupTimeAttack)
 
@@ -273,7 +281,7 @@ class UiLayoutAndTouchTargetTest {
                     "tabClassic" to hs.tabClassic,
                     "tabMedals" to hs.tabMedals,
                     "reset" to hs.resetRect,
-                    "close" to hs.closeRect,
+                    "modalCloseX" to hs.modalCloseX,
                 ),
             )
 
@@ -284,7 +292,7 @@ class UiLayoutAndTouchTargetTest {
                 settings.card,
                 floor,
                 settings.allRowRects.mapIndexed { idx, r -> "row$idx" to r } +
-                    listOf("close" to settings.closeRect, "modalCloseX" to settings.modalCloseX),
+                    listOf("modalCloseX" to settings.modalCloseX),
             )
 
             // About
@@ -296,7 +304,6 @@ class UiLayoutAndTouchTargetTest {
                 listOf(
                     "privacy" to about.privacyRect,
                     "rate" to about.rateRect,
-                    "close" to about.closeRect,
                     "modalCloseX" to about.modalCloseX,
                 ),
             )
@@ -306,7 +313,6 @@ class UiLayoutAndTouchTargetTest {
                     "trustPill" to about.trustPill,
                     "privacy" to about.privacyRect,
                     "rate" to about.rateRect,
-                    "close" to about.closeRect,
                     "modalCloseX" to about.modalCloseX,
                 ),
             )

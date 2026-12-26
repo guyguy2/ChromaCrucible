@@ -1,5 +1,5 @@
-What's new in Chroma Crucible 1.0.6:
-- Redesigned all 4 Realm biomes and the Title Sanctum with seamless 16-bit layered backgrounds
-- Added 4-plane parallax scrolling with animated biome landmarks (rotating clockwork cogs, glowing fen wisps, cavern light shafts, levitating spire monoliths) and ambient depth motes
-- Added animated Title screen parallax, counter-rotating astrolabe rings, and sculpted terrain strata
-- Honors Reduced Motion settings by freezing autonomous drift and animations
+What's new in Chroma Crucible 1.0.7:
+- Replaced text buttons with crisp vector icons across the Title screen, Pause menu, End screen, and dismissible modals
+- Added custom icons to every Settings row, checkmark toggle switches, and padlock badges on locked Time Attack realms
+- Upgraded the 7-slot HUD Upgrade Bar and gameplay touch pads with custom vector iconography
+- Removed redundant Done, Back, and Close text bars in favor of top-right close icons

@@ -61,6 +61,33 @@ class UiIconControlsTest {
             val about = ModalLayoutCalculator.about(frame)
             val aboutGap = about.modalCloseX.x - (about.card.x + about.card.w * 0.5f + 28f)
             assertTrue("About close X clears centered logo: gap=$aboutGap", aboutGap >= 16f)
+
+            val setup = ModalLayoutCalculator.playSetup(frame)
+            val setupGap = setup.modalCloseX.x - (setup.card.x + setup.card.w * 0.5f + 90f)
+            assertTrue("PlaySetup close X clears centered title: gap=$setupGap", setupGap >= 16f)
+
+            val highScores = ModalLayoutCalculator.highScores(frame)
+            val hsGap = highScores.modalCloseX.x - (highScores.card.x + highScores.card.w * 0.5f + 90f)
+            assertTrue("HighScores close X clears centered title: gap=$hsGap", hsGap >= 16f)
+
+            // Verify Tier 1 icon-only utility buttons exist on key screens
+            val iconOnlyIds = controls.filter { it.tier == CrucibleControlTier.ICON_ONLY }.map { it.id }.toSet()
+            for (expected in listOf(
+                "hud_pause",
+                "title_high_scores",
+                "title_settings",
+                "title_about",
+                "setup_close_x",
+                "pause_restart",
+                "pause_settings",
+                "pause_menu",
+                "end_menu",
+                "high_scores_close_x",
+                "settings_close_x",
+                "about_close_x",
+            )) {
+                assertTrue("Expected Tier 1 icon-only control '$expected'", expected in iconOnlyIds)
+            }
         }
     }
 

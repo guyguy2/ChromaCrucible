@@ -15,6 +15,7 @@ import com.happypuppy.chromacrucible.ui.CrucibleTypography
 import com.happypuppy.chromacrucible.ui.GameUiPalette
 import com.happypuppy.chromacrucible.ui.GameUiPrimitives
 import com.happypuppy.chromacrucible.ui.GameplayControlGeometry
+import com.happypuppy.chromacrucible.ui.UiIcons
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.pow
@@ -52,7 +53,7 @@ class CrucibleControls {
     private val layout = GlyphLayout()
     private val scratchInput = SimInput()
     private var lastBlastCharges: Int = -1
-    private var cachedBlastLabel: String = "BLAST 0"
+    private var cachedBlastCountLabel: String = "0"
 
     fun reset() {
         movePointerId = -1
@@ -319,6 +320,7 @@ class CrucibleControls {
 
         // CLAIM pad (pulses amber/cyan when Upgrade Bar cursor > 0)
         val hasUpgradeReady = upgradeBar.cursorSlot > 0
+        val readySlot = UpgradeSlot.fromSlot(upgradeBar.cursorSlot)
         val claimPulse = if (hasUpgradeReady && !reducedMotion) (0.5f + 0.5f * kotlin.math.sin(pulseTime * 7f)) else 1f
         val claimColor = if (hasUpgradeReady) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_SECONDARY
         shapes.setColor(
@@ -328,6 +330,22 @@ class CrucibleControls {
             if (hasUpgradeReady) 0.25f + 0.25f * claimPulse else 0.14f,
         )
         shapes.circle(geo.claimPad.cx, geo.claimPad.cy, geo.claimPad.radius, 28)
+
+        // Pad icons (zero-alloc vector glyphs inside the filled pass)
+        UiIcons.drawFamiliarWingIcon(shapes, geo.swoopPad.cx, geo.swoopPad.cy + 9f, GameUiPalette.TEXT_PRIMARY, 1.05f)
+        if (autoFireEnabled) {
+            UiIcons.drawBlastNovaIcon(shapes, geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy + 9f, GameUiPalette.TEXT_PRIMARY, 1.08f)
+        } else {
+            UiIcons.drawReticleIcon(shapes, geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, GameUiPalette.TEXT_PRIMARY, GameUiPalette.BG_CANVAS, muted = false, scale = 1.45f)
+            geo.secondaryBlastPad?.let { sec ->
+                UiIcons.drawBlastNovaIcon(shapes, sec.cx, sec.cy + 8f, GameUiPalette.TEXT_PRIMARY, 0.92f)
+            }
+        }
+        if (readySlot != UpgradeSlot.NONE) {
+            UiIcons.drawUpgradeSlotIcon(shapes, readySlot, geo.claimPad.cx, geo.claimPad.cy + 9f, GameUiPalette.ACCENT_WARN, GameUiPalette.BG_CANVAS, 0.96f)
+        } else {
+            UiIcons.drawStarIcon(shapes, geo.claimPad.cx, geo.claimPad.cy, GameUiPalette.TEXT_SECONDARY, muted = false, scale = 1.15f)
+        }
         shapes.end()
 
         shapes.begin(ShapeRenderer.ShapeType.Line)
@@ -342,39 +360,37 @@ class CrucibleControls {
         shapes.circle(geo.claimPad.cx, geo.claimPad.cy, geo.claimPad.radius, 28)
         shapes.end()
 
-        // Pad labels
+        // Concise pad sub-labels / numeric badges (FIRE & idle CLAIM are icon-only)
         batch.begin()
-        val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_CONTROL)
-        val blastPrimaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_CONTROL_MEDIUM)
+        val countScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_CONTROL_MEDIUM)
         val compactScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_CONTROL_COMPACT)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SWOOP", geo.swoopPad.cx, geo.swoopPad.cy, primaryScale, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SWOOP", geo.swoopPad.cx, geo.swoopPad.cy - 17f, compactScale, GameUiPalette.TEXT_PRIMARY)
 
         if (blastCharges != lastBlastCharges) {
             lastBlastCharges = blastCharges
-            cachedBlastLabel = "BLAST $blastCharges"
+            cachedBlastCountLabel = blastCharges.toString()
         }
 
         if (autoFireEnabled) {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, cachedBlastLabel, geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, blastPrimaryScale, GameUiPalette.TEXT_PRIMARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, cachedBlastCountLabel, geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy - 18f, countScale, GameUiPalette.TEXT_PRIMARY)
         } else {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "FIRE", geo.fireOrBlastPad.cx, geo.fireOrBlastPad.cy, primaryScale, GameUiPalette.TEXT_PRIMARY)
             geo.secondaryBlastPad?.let { sec ->
-                GameUiPrimitives.drawCenteredText(batch, font, layout, cachedBlastLabel, sec.cx, sec.cy, compactScale, GameUiPalette.TEXT_PRIMARY)
+                GameUiPrimitives.drawCenteredText(batch, font, layout, cachedBlastCountLabel, sec.cx, sec.cy - 16f, compactScale, GameUiPalette.TEXT_PRIMARY)
             }
         }
 
-        val readySlot = UpgradeSlot.fromSlot(upgradeBar.cursorSlot)
-        val claimText = if (readySlot == UpgradeSlot.NONE) "CLAIM" else readySlot.shortLabel
-        GameUiPrimitives.drawCenteredText(
-            batch,
-            font,
-            layout,
-            claimText,
-            geo.claimPad.cx,
-            geo.claimPad.cy,
-            compactScale,
-            if (hasUpgradeReady) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_SECONDARY,
-        )
+        if (readySlot != UpgradeSlot.NONE) {
+            GameUiPrimitives.drawCenteredText(
+                batch,
+                font,
+                layout,
+                readySlot.shortLabel,
+                geo.claimPad.cx,
+                geo.claimPad.cy - 15f,
+                compactScale,
+                GameUiPalette.ACCENT_WARN,
+            )
+        }
         batch.end()
     }
 

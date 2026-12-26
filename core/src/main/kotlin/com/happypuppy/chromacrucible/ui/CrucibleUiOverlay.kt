@@ -71,6 +71,12 @@ enum class HighScoreTab {
     MEDALS,
 }
 
+private enum class ConfirmIconKind {
+    RESTART,
+    HOME,
+    TRASH,
+}
+
 class CrucibleUiOverlay(
     private val sprites: CrucibleSprites,
     private val fontScaleFactor: Float,
@@ -154,6 +160,7 @@ class CrucibleUiOverlay(
                 title = "RESTART RUN?",
                 body = "Current realm progress will be reset.",
                 confirmLabel = "RESTART",
+                confirmIcon = ConfirmIconKind.RESTART,
                 confirmAction = UiAction.ConfirmRestart,
                 stayAction = UiAction.ResumeGame,
             )
@@ -162,6 +169,7 @@ class CrucibleUiOverlay(
                 title = "LEAVE TO MENU?",
                 body = if (engine.gameMode == GameMode.CAMPAIGN) "Campaign progress is auto-saved between realms." else "Current Time-Attack run will end.",
                 confirmLabel = "MAIN MENU",
+                confirmIcon = ConfirmIconKind.HOME,
                 confirmAction = UiAction.ConfirmMainMenu,
                 stayAction = if (engine.phase == GamePhase.SANCTUARY_LAB) UiAction.CancelConfirm else UiAction.ResumeGame,
             )
@@ -175,6 +183,7 @@ class CrucibleUiOverlay(
                 title = "RESET ALL SCORES?",
                 body = "Clears Modern, Classic & Time-Attack records.",
                 confirmLabel = "RESET",
+                confirmIcon = ConfirmIconKind.TRASH,
                 confirmAction = UiAction.ConfirmResetScores,
                 stayAction = UiAction.OpenHighScores,
                 stayLabel = "CANCEL",
@@ -342,35 +351,69 @@ class CrucibleUiOverlay(
         )
 
         val resumeRect = t.resumeRect
-        if (resumeRect != null) {
+        val resumeLabel = if (resumeRect != null) {
+            val snap = saveData.campaignResume!!
+            "RESUME REALM ${snap.realmId} (${snap.score})"
+        } else {
+            ""
+        }
+        val primaryCtaScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
+        val secondaryCtaScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_SECONDARY)
+
+        val resumeTextCx = if (resumeRect != null) {
             GameUiPrimitives.drawButtonFilled(shapes, resumeRect, GameUiPalette.ACCENT_SUCCESS, GameUiPalette.TEXT_PRIMARY)
             addTarget(resumeRect, UiAction.ResumeCampaign)
+            drawCenteredIconAndComputeTextCx(shapes, font, resumeRect, resumeLabel, secondaryCtaScale, iconR = 8f, gap = 8f) { icx, icy ->
+                UiIcons.drawPlayIcon(shapes, icx, icy, GameUiPalette.BG_CANVAS, 0.78f)
+            }
+        } else {
+            0f
         }
 
         GameUiPrimitives.drawButtonFilled(shapes, t.playRect, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.TEXT_PRIMARY)
         addTarget(t.playRect, UiAction.OpenSetup(timeAttack = false))
+        val playTextCx = drawCenteredIconAndComputeTextCx(shapes, font, t.playRect, "CAMPAIGN", primaryCtaScale, iconR = 9f, gap = 8f) { icx, icy ->
+            UiIcons.drawPlayIcon(shapes, icx, icy, GameUiPalette.BG_CANVAS, 0.88f)
+        }
 
         GameUiPrimitives.drawButtonFilled(shapes, t.timeAttackRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawButtonFilled(shapes, t.highScoresRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
         addTarget(t.timeAttackRect, UiAction.OpenSetup(timeAttack = true))
-        addTarget(t.highScoresRect, UiAction.OpenHighScores)
+        val taTextCx = drawCenteredIconAndComputeTextCx(shapes, font, t.timeAttackRect, "TIME ATTACK", secondaryCtaScale, iconR = 9.5f, gap = 8f) { icx, icy ->
+            UiIcons.drawStopwatchIcon(shapes, icx, icy, GameUiPalette.ACCENT_WARN, GameUiPalette.SURFACE_ELEVATED, 0.82f)
+        }
 
-        GameUiPrimitives.drawButtonFilled(shapes, t.settingsRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
-        GameUiPrimitives.drawButtonFilled(shapes, t.aboutRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        // Top-right Tier 1 icon-only utility buttons: High Scores, Settings, About
+        GameUiPrimitives.drawButtonFilled(shapes, t.highScoresRect, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, t.settingsRect, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, t.aboutRect, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE, 12f)
+        addTarget(t.highScoresRect, UiAction.OpenHighScores)
         addTarget(t.settingsRect, UiAction.OpenSettings)
         addTarget(t.aboutRect, UiAction.OpenAbout)
 
-        val secondaryCtaScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_SECONDARY)
-        val primaryCtaScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
-        val hsTextCx = drawCenteredIconAndComputeTextCx(shapes, font, t.highScoresRect, "HIGH SCORES", secondaryCtaScale, iconR = 8.5f, gap = 6f) { icx, icy ->
-            UiIcons.drawTrophyIcon(shapes, icx, icy, GameUiPalette.ACCENT_WARN, GameUiPalette.SURFACE_ELEVATED, 0.68f)
-        }
-        val setTextCx = drawCenteredIconAndComputeTextCx(shapes, font, t.settingsRect, "SETTINGS", secondaryCtaScale, iconR = 8.5f, gap = 7f) { icx, icy ->
-            UiIcons.drawSettingsGearIcon(shapes, icx, icy, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.68f)
-        }
-        val aboutTextCx = drawCenteredIconAndComputeTextCx(shapes, font, t.aboutRect, "ABOUT", secondaryCtaScale, iconR = 8.5f, gap = 7f) { icx, icy ->
-            UiIcons.drawInfoIcon(shapes, icx, icy, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.68f)
-        }
+        UiIcons.drawTrophyIcon(
+            shapes,
+            t.highScoresRect.x + t.highScoresRect.w * 0.5f,
+            t.highScoresRect.y + t.highScoresRect.h * 0.5f,
+            GameUiPalette.ACCENT_WARN,
+            GameUiPalette.SURFACE_HUD,
+            1.02f,
+        )
+        UiIcons.drawSettingsGearIcon(
+            shapes,
+            t.settingsRect.x + t.settingsRect.w * 0.5f,
+            t.settingsRect.y + t.settingsRect.h * 0.5f,
+            GameUiPalette.ACCENT_PRIMARY,
+            GameUiPalette.SURFACE_HUD,
+            1.02f,
+        )
+        UiIcons.drawInfoIcon(
+            shapes,
+            t.aboutRect.x + t.aboutRect.w * 0.5f,
+            t.aboutRect.y + t.aboutRect.h * 0.5f,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_HUD,
+            1.02f,
+        )
         shapes.end()
 
         batch.begin()
@@ -385,21 +428,17 @@ class CrucibleUiOverlay(
         )
 
         if (resumeRect != null) {
-            val snap = saveData.campaignResume!!
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
-                "RESUME REALM ${snap.realmId} (${snap.score})",
-                frame.centerX,
+                resumeLabel,
+                resumeTextCx,
                 resumeRect.y + resumeRect.h * 0.5f,
                 secondaryCtaScale,
                 GameUiPalette.BG_CANVAS,
             )
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CAMPAIGN", frame.centerX, t.playRect.y + t.playRect.h * 0.5f, primaryCtaScale, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "TIME ATTACK", t.timeAttackRect.x + t.timeAttackRect.w * 0.5f, t.timeAttackRect.y + t.timeAttackRect.h * 0.5f, secondaryCtaScale, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORES", hsTextCx, t.highScoresRect.y + t.highScoresRect.h * 0.5f, secondaryCtaScale, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", setTextCx, t.settingsRect.y + t.settingsRect.h * 0.5f, secondaryCtaScale, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "ABOUT", aboutTextCx, t.aboutRect.y + t.aboutRect.h * 0.5f, secondaryCtaScale, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "CAMPAIGN", playTextCx, t.playRect.y + t.playRect.h * 0.5f, primaryCtaScale, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "TIME ATTACK", taTextCx, t.timeAttackRect.y + t.timeAttackRect.h * 0.5f, secondaryCtaScale, GameUiPalette.ACCENT_WARN)
         batch.end()
     }
 
@@ -578,7 +617,13 @@ class CrucibleUiOverlay(
                 isOwned -> GameUiPalette.ACCENT_PRIMARY
                 else -> GameUiPalette.BORDER_SUBTLE
             }
+            val iconCol = when {
+                isCursor -> GameUiPalette.BG_CANVAS
+                isOwned -> GameUiPalette.ACCENT_PRIMARY
+                else -> GameUiPalette.TEXT_SECONDARY
+            }
             GameUiPrimitives.drawButtonFilled(shapes, sx, slotsY, slotW, slotsH, bg, border, 7f)
+            UiIcons.drawUpgradeSlotIcon(shapes, slot, sx + slotW * 0.5f, slotsY + slotsH * 0.5f, iconCol, bg, 1.05f)
         }
 
         // Crucible % + Sector Radar vector up/down chevrons (pre-measured so no extra GL flush)
@@ -608,16 +653,7 @@ class CrucibleUiOverlay(
 
         // Text labels inside HUD bar
         batch.begin()
-        val slotScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_SLOT)
         val scoreScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.HUD_SCORE)
-
-        for (slotIdx in 1..7) {
-            val slot = UpgradeSlot.fromSlot(slotIdx)
-            val sx = slotsX + (slotIdx - 1) * (slotW + slotGap)
-            val isCursor = engine.upgradeBar.cursorSlot == slotIdx
-            val textColor = if (isCursor) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY
-            GameUiPrimitives.drawCenteredText(batch, font, layout, slot.shortLabel, sx + slotW * 0.5f, slotsY + slotsH * 0.5f, slotScale, textColor)
-        }
 
         GameUiPrimitives.drawLeftText(batch, font, layout, pctBuilder, barStartX, bar.y + 13f, smallScale, GameUiPalette.TEXT_PRIMARY)
 
@@ -737,13 +773,7 @@ class CrucibleUiOverlay(
 
         addTarget(m.campTab, UiAction.ToggleSetupTab(false))
         addTarget(m.taTab, UiAction.ToggleSetupTab(true))
-        addTarget(m.closeRect, UiAction.CloseSubModal)
-
-        GameUiPrimitives.enableAlphaBlend()
-        shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, m.campTab, if (!setupTimeAttackTab) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawButtonFilled(shapes, m.taTab, if (setupTimeAttackTab) GameUiPalette.ACCENT_WARN else GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawButtonFilled(shapes, m.closeRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        addTarget(m.modalCloseX, UiAction.CloseSubModal)
 
         val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE)
         val tabScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.TAB_LABEL)
@@ -753,78 +783,124 @@ class CrucibleUiOverlay(
         val secondaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_SECONDARY)
         val medalScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MEDAL_ROW)
 
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, m.modalCloseX, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        UiIcons.drawCloseIcon(shapes, m.modalCloseX.x + m.modalCloseX.w * 0.5f, m.modalCloseX.y + m.modalCloseX.h * 0.5f, GameUiPalette.TEXT_PRIMARY, 0.85f)
+
+        val campBg = if (!setupTimeAttackTab) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED
+        val taBg = if (setupTimeAttackTab) GameUiPalette.ACCENT_WARN else GameUiPalette.SURFACE_ELEVATED
+        val campFg = if (!setupTimeAttackTab) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY
+        val taFg = if (setupTimeAttackTab) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY
+        GameUiPrimitives.drawButtonFilled(shapes, m.campTab, campBg)
+        GameUiPrimitives.drawButtonFilled(shapes, m.taTab, taBg)
+
+        val campTabTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.campTab, "CAMPAIGN", tabScale, iconR = 7.5f, gap = 6f) { icx, icy ->
+            UiIcons.drawPlayIcon(shapes, icx, icy, campFg, 0.72f)
+        }
+        val taTabTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.taTab, "TIME ATTACK", tabScale, iconR = 8f, gap = 5f) { icx, icy ->
+            UiIcons.drawStopwatchIcon(shapes, icx, icy, taFg, taBg, 0.70f)
+        }
+
         if (!setupTimeAttackTab) {
             addTarget(m.modernRect, UiAction.SelectSetupPreset(PresetMode.MODERN_TOUCH))
             addTarget(m.classicRect, UiAction.SelectSetupPreset(PresetMode.CLASSIC_BOUNCE))
             addTarget(m.launchRect, UiAction.StartCampaign(setupSelectedPreset))
 
+            val modernSelected = setupSelectedPreset == PresetMode.MODERN_TOUCH
+            val classicSelected = setupSelectedPreset == PresetMode.CLASSIC_BOUNCE
             GameUiPrimitives.drawButtonFilled(
                 shapes, m.modernRect, GameUiPalette.SURFACE_ELEVATED,
-                if (setupSelectedPreset == PresetMode.MODERN_TOUCH) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE,
+                if (modernSelected) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE,
             )
             GameUiPrimitives.drawButtonFilled(
                 shapes, m.classicRect, GameUiPalette.SURFACE_ELEVATED,
-                if (setupSelectedPreset == PresetMode.CLASSIC_BOUNCE) GameUiPalette.ACCENT_WARN else GameUiPalette.BORDER_SUBTLE,
+                if (classicSelected) GameUiPalette.ACCENT_WARN else GameUiPalette.BORDER_SUBTLE,
             )
+            UiIcons.drawModernTouchIcon(
+                shapes, m.modernRect.x + 26f, m.modernRect.y + m.modernRect.h * 0.5f,
+                if (modernSelected) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+                GameUiPalette.SURFACE_ELEVATED, 0.95f,
+            )
+            UiIcons.drawClassicBounceIcon(
+                shapes, m.classicRect.x + 26f, m.classicRect.y + m.classicRect.h * 0.5f,
+                if (classicSelected) GameUiPalette.ACCENT_WARN else GameUiPalette.TEXT_SECONDARY,
+                0.95f,
+            )
+            if (modernSelected) {
+                shapes.color = GameUiPalette.ACCENT_PRIMARY
+                shapes.circle(m.modernRect.x + m.modernRect.w - 18f, m.modernRect.y + m.modernRect.h * 0.70f, 9.5f, 18)
+                UiIcons.drawCheckmarkIcon(shapes, m.modernRect.x + m.modernRect.w - 18f, m.modernRect.y + m.modernRect.h * 0.70f, GameUiPalette.BG_CANVAS, 0.58f)
+            } else {
+                shapes.color = GameUiPalette.ACCENT_WARN
+                shapes.circle(m.classicRect.x + m.classicRect.w - 18f, m.classicRect.y + m.classicRect.h * 0.70f, 9.5f, 18)
+                UiIcons.drawCheckmarkIcon(shapes, m.classicRect.x + m.classicRect.w - 18f, m.classicRect.y + m.classicRect.h * 0.70f, GameUiPalette.BG_CANVAS, 0.58f)
+            }
+
             GameUiPrimitives.drawButtonFilled(shapes, m.launchRect, GameUiPalette.ACCENT_SUCCESS, GameUiPalette.TEXT_PRIMARY)
-            val backTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.closeRect, "BACK", secondaryScale, iconR = 8f, gap = 7f) { icx, icy ->
-                UiIcons.drawBackArrowIcon(shapes, icx, icy, GameUiPalette.TEXT_PRIMARY, 0.72f)
+            val launchTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.launchRect, "LAUNCH CAMPAIGN", primaryScale, iconR = 8.5f, gap = 8f) { icx, icy ->
+                UiIcons.drawPlayIcon(shapes, icx, icy, GameUiPalette.BG_CANVAS, 0.85f)
             }
             shapes.end()
 
             batch.begin()
             GameUiPrimitives.drawCenteredText(batch, font, layout, "SELECT MODE", card.x + card.w * 0.5f, m.titleY, titleScale)
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "CAMPAIGN", m.campTab.x + m.campTab.w * 0.5f, m.campTab.y + m.campTab.h * 0.5f, tabScale, if (!setupTimeAttackTab) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY)
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "TIME ATTACK", m.taTab.x + m.taTab.w * 0.5f, m.taTab.y + m.taTab.h * 0.5f, tabScale, if (setupTimeAttackTab) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "CAMPAIGN", campTabTextCx, m.campTab.y + m.campTab.h * 0.5f, tabScale, campFg)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "TIME ATTACK", taTabTextCx, m.taTab.y + m.taTab.h * 0.5f, tabScale, taFg)
 
-            GameUiPrimitives.drawLeftText(batch, font, layout, "MODERN TOUCH (1.0x)", m.modernRect.x + 12f, m.modernRect.y + m.modernRect.h * 0.68f, rowScale, GameUiPalette.ACCENT_PRIMARY)
-            GameUiPrimitives.drawLeftText(batch, font, layout, "3 Integrity, Tier-1 Tincta, Auto-Fire", m.modernRect.x + 12f, m.modernRect.y + m.modernRect.h * 0.29f, subScale, GameUiPalette.TEXT_SECONDARY)
+            GameUiPrimitives.drawLeftText(batch, font, layout, "MODERN TOUCH (1.0x)", m.modernRect.x + 50f, m.modernRect.y + m.modernRect.h * 0.68f, rowScale, GameUiPalette.ACCENT_PRIMARY)
+            GameUiPrimitives.drawLeftText(batch, font, layout, "3 Integrity, Tier-1 Tincta, Auto-Fire", m.modernRect.x + 50f, m.modernRect.y + m.modernRect.h * 0.29f, subScale, GameUiPalette.TEXT_SECONDARY)
 
-            GameUiPrimitives.drawLeftText(batch, font, layout, "CLASSIC BOUNCE (1.5x)", m.classicRect.x + 12f, m.classicRect.y + m.classicRect.h * 0.68f, rowScale, GameUiPalette.ACCENT_WARN)
-            GameUiPrimitives.drawLeftText(batch, font, layout, "1-Hit Bounce, Unlock Tincta, 1.5x Score", m.classicRect.x + 12f, m.classicRect.y + m.classicRect.h * 0.29f, subScale, GameUiPalette.TEXT_SECONDARY)
+            GameUiPrimitives.drawLeftText(batch, font, layout, "CLASSIC BOUNCE (1.5x)", m.classicRect.x + 50f, m.classicRect.y + m.classicRect.h * 0.68f, rowScale, GameUiPalette.ACCENT_WARN)
+            GameUiPrimitives.drawLeftText(batch, font, layout, "1-Hit Bounce, Unlock Tincta, 1.5x", m.classicRect.x + 50f, m.classicRect.y + m.classicRect.h * 0.29f, subScale, GameUiPalette.TEXT_SECONDARY)
 
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "LAUNCH CAMPAIGN", m.launchRect.x + m.launchRect.w * 0.5f, m.launchRect.y + m.launchRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", backTextCx, m.closeRect.y + m.closeRect.h * 0.5f, secondaryScale)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "LAUNCH CAMPAIGN", launchTextCx, m.launchRect.y + m.launchRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
             batch.end()
         } else {
             // Time Attack Realm 1..8 grid + 3-Realm Sprint CTA
             for (rId in 1..8) {
                 val rect = m.realmCells[rId - 1]
                 val unlocked = rId <= saveData.unlockedTimeAttackWorld
+                val medal = saveData.timeAttackMedals.getOrElse(rId) { ParMedal.NONE }
                 if (unlocked) addTarget(rect, UiAction.StartTimeAttackRealm(rId))
+                val cellBg = if (unlocked) GameUiPalette.SURFACE_ELEVATED else GameUiPalette.BG_CANVAS
                 GameUiPrimitives.drawButtonFilled(
                     shapes, rect,
-                    if (unlocked) GameUiPalette.SURFACE_ELEVATED else GameUiPalette.BG_CANVAS,
+                    cellBg,
                     if (unlocked) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE,
                 )
+                if (!unlocked) {
+                    UiIcons.drawLockIcon(shapes, rect.x + rect.w * 0.5f, rect.y + rect.h * 0.5f, GameUiPalette.TEXT_SECONDARY, cellBg, 0.92f)
+                } else if (medal != ParMedal.NONE) {
+                    UiIcons.drawMedalIcon(shapes, rect.x + rect.w * 0.5f - 10f, rect.y + rect.h * 0.28f, medalColor(medal), cellBg, 0.62f)
+                }
             }
 
             addTarget(m.launchRect, UiAction.StartTimeAttackSprint)
             GameUiPrimitives.drawButtonFilled(shapes, m.launchRect, GameUiPalette.ACCENT_WARN, GameUiPalette.TEXT_PRIMARY)
-            val backTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.closeRect, "BACK", secondaryScale, iconR = 8f, gap = 7f) { icx, icy ->
-                UiIcons.drawBackArrowIcon(shapes, icx, icy, GameUiPalette.TEXT_PRIMARY, 0.72f)
+            val sprintTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.launchRect, "3-REALM ALCHEMIST SPRINT", secondaryScale, iconR = 8f, gap = 7f) { icx, icy ->
+                UiIcons.drawBoltIcon(shapes, icx, icy, GameUiPalette.BG_CANVAS, 0.85f)
             }
             shapes.end()
 
             batch.begin()
             GameUiPrimitives.drawCenteredText(batch, font, layout, "TIME ATTACK", card.x + card.w * 0.5f, m.titleY, titleScale)
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "CAMPAIGN", m.campTab.x + m.campTab.w * 0.5f, m.campTab.y + m.campTab.h * 0.5f, tabScale, GameUiPalette.TEXT_PRIMARY)
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "TIME ATTACK", m.taTab.x + m.taTab.w * 0.5f, m.taTab.y + m.taTab.h * 0.5f, tabScale, GameUiPalette.BG_CANVAS)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "CAMPAIGN", campTabTextCx, m.campTab.y + m.campTab.h * 0.5f, tabScale, campFg)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "TIME ATTACK", taTabTextCx, m.taTab.y + m.taTab.h * 0.5f, tabScale, taFg)
 
             for (rId in 1..8) {
                 val rect = m.realmCells[rId - 1]
                 val unlocked = rId <= saveData.unlockedTimeAttackWorld
+                if (!unlocked) continue
                 val medal = saveData.timeAttackMedals.getOrElse(rId) { ParMedal.NONE }
-                val label = if (unlocked) "R$rId" else "LOCK"
-                val labelY = if (medal != ParMedal.NONE) rect.y + rect.h * 0.68f else rect.y + rect.h * 0.5f
-                GameUiPrimitives.drawCenteredText(batch, font, layout, label, rect.x + rect.w * 0.5f, labelY, tabScale, if (unlocked) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY)
+                val labelY = if (medal != ParMedal.NONE) rect.y + rect.h * 0.72f else rect.y + rect.h * 0.5f
+                GameUiPrimitives.drawCenteredText(batch, font, layout, "R$rId", rect.x + rect.w * 0.5f, labelY, tabScale, GameUiPalette.TEXT_PRIMARY)
                 if (medal != ParMedal.NONE) {
-                    GameUiPrimitives.drawCenteredText(batch, font, layout, medal.label, rect.x + rect.w * 0.5f, rect.y + rect.h * 0.27f, medalScale, GameUiPalette.ACCENT_WARN)
+                    GameUiPrimitives.drawLeftText(batch, font, layout, medalShortBadge(medal), rect.x + rect.w * 0.5f + 2f, rect.y + rect.h * 0.28f, medalScale, medalColor(medal))
                 }
             }
 
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "3-REALM ALCHEMIST SPRINT", m.launchRect.x + m.launchRect.w * 0.5f, m.launchRect.y + m.launchRect.h * 0.5f, secondaryScale, GameUiPalette.BG_CANVAS)
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", backTextCx, m.closeRect.y + m.closeRect.h * 0.5f, secondaryScale)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "3-REALM ALCHEMIST SPRINT", sprintTextCx, m.launchRect.y + m.launchRect.h * 0.5f, secondaryScale, GameUiPalette.BG_CANVAS)
             batch.end()
         }
     }
@@ -841,33 +917,37 @@ class CrucibleUiOverlay(
         val card = m.card
         GameUiPrimitives.drawModalBackdropAndCard(shapes, frame, card, GameUiPalette.ACCENT_SUCCESS)
 
+        val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE)
+        val subScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.SUBTITLE)
+        val rowScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.ROW_LABEL)
+        val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
+
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         for (i in seals.indices) {
             val rect = m.sealRects[i]
             addTarget(rect, UiAction.SelectSanctuarySeal(seals[i]))
             GameUiPrimitives.drawButtonFilled(shapes, rect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_SUCCESS)
+            UiIcons.drawSanctuarySealIcon(shapes, seals[i], rect.x + 26f, rect.y + rect.h * 0.5f, GameUiPalette.ACCENT_WARN, 0.96f)
         }
         addTarget(m.skipRect, UiAction.SkipSanctuary)
         GameUiPrimitives.drawButtonFilled(shapes, m.skipRect, GameUiPalette.ACCENT_PRIMARY)
+        val nextTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.skipRect, "NEXT REALM", primaryScale, iconR = 8.5f, gap = 8f) { icx, icy ->
+            UiIcons.drawForwardArrowIcon(shapes, icx, icy, GameUiPalette.BG_CANVAS, 0.80f)
+        }
         shapes.end()
 
         batch.begin()
-        val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE)
-        val subScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.SUBTITLE)
-        val rowScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.ROW_LABEL)
-        val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
-
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SANCTUARY LAB", card.x + card.w * 0.5f, m.titleY, titleScale, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "Bind 1 Permanent Seal for Run", card.x + card.w * 0.5f, m.subtitleY, subScale, GameUiPalette.TEXT_SECONDARY)
 
         for (i in seals.indices) {
             val seal = seals[i]
             val rect = m.sealRects[i]
-            GameUiPrimitives.drawLeftText(batch, font, layout, seal.title, rect.x + 12f, rect.y + rect.h * 0.68f, rowScale, GameUiPalette.ACCENT_WARN)
-            GameUiPrimitives.drawLeftText(batch, font, layout, seal.summary, rect.x + 12f, rect.y + rect.h * 0.29f, subScale, GameUiPalette.TEXT_SECONDARY)
+            GameUiPrimitives.drawLeftText(batch, font, layout, seal.title, rect.x + 50f, rect.y + rect.h * 0.68f, rowScale, GameUiPalette.ACCENT_WARN)
+            GameUiPrimitives.drawLeftText(batch, font, layout, seal.summary, rect.x + 50f, rect.y + rect.h * 0.29f, subScale, GameUiPalette.TEXT_SECONDARY)
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "NEXT REALM", m.skipRect.x + m.skipRect.w * 0.5f, m.skipRect.y + m.skipRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "NEXT REALM", nextTextCx, m.skipRect.y + m.skipRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -888,31 +968,26 @@ class CrucibleUiOverlay(
 
         val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE_LARGE)
         val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
-        val secondaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_SECONDARY)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, m.rResume, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawButtonFilled(shapes, m.rRestart, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        val resumeTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.rResume, "RESUME", primaryScale, iconR = 8.5f, gap = 8f) { icx, icy ->
+            UiIcons.drawPlayIcon(shapes, icx, icy, GameUiPalette.BG_CANVAS, 0.85f)
+        }
+
+        // Tier 1 icon-only utility row: Restart, Settings, Home
+        GameUiPrimitives.drawButtonFilled(shapes, m.rRestart, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawButtonFilled(shapes, m.rSettings, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, m.rMenu, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_DANGER)
-        val restartTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.rRestart, "RESTART", secondaryScale, iconR = 8.5f, gap = 7f) { icx, icy ->
-            UiIcons.drawRestartIcon(shapes, icx, icy, GameUiPalette.ACCENT_WARN, 0.72f)
-        }
-        val setTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.rSettings, "SETTINGS", secondaryScale, iconR = 8.5f, gap = 6f) { icx, icy ->
-            UiIcons.drawSettingsGearIcon(shapes, icx, icy, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.68f)
-        }
-        val menuTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.rMenu, "MAIN MENU", secondaryScale, iconR = 8.5f, gap = 6f) { icx, icy ->
-            UiIcons.drawHomeIcon(shapes, icx, icy, GameUiPalette.ACCENT_DANGER, GameUiPalette.SURFACE_ELEVATED, 0.68f)
-        }
+        UiIcons.drawRestartIcon(shapes, m.rRestart.x + m.rRestart.w * 0.5f, m.rRestart.y + m.rRestart.h * 0.5f, GameUiPalette.ACCENT_WARN, 1.12f)
+        UiIcons.drawSettingsGearIcon(shapes, m.rSettings.x + m.rSettings.w * 0.5f, m.rSettings.y + m.rSettings.h * 0.5f, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 1.08f)
+        UiIcons.drawHomeIcon(shapes, m.rMenu.x + m.rMenu.w * 0.5f, m.rMenu.y + m.rMenu.h * 0.5f, GameUiPalette.ACCENT_DANGER, GameUiPalette.SURFACE_ELEVATED, 1.08f)
         shapes.end()
 
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PAUSED", card.x + card.w * 0.5f, m.titleY, titleScale)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", m.rResume.x + m.rResume.w * 0.5f, m.rResume.y + m.rResume.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART", restartTextCx, m.rRestart.y + m.rRestart.h * 0.5f, secondaryScale)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", setTextCx, m.rSettings.y + m.rSettings.h * 0.5f, secondaryScale)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", menuTextCx, m.rMenu.y + m.rMenu.h * 0.5f, secondaryScale, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", resumeTextCx, m.rResume.y + m.rResume.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -924,6 +999,7 @@ class CrucibleUiOverlay(
         title: String,
         body: String,
         confirmLabel: String,
+        confirmIcon: ConfirmIconKind,
         confirmAction: UiAction,
         stayAction: UiAction,
         stayLabel: String = "STAY",
@@ -935,22 +1011,29 @@ class CrucibleUiOverlay(
         addTarget(m.stayRect, stayAction)
         addTarget(m.confirmRect, confirmAction)
 
-        GameUiPrimitives.enableAlphaBlend()
-        shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, m.stayRect, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawButtonFilled(shapes, m.confirmRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_DANGER)
-        shapes.end()
-
-        batch.begin()
         val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE)
         val subScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.SUBTITLE)
         val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
         val secondaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_SECONDARY)
 
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, m.stayRect, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawButtonFilled(shapes, m.confirmRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_DANGER)
+        val confirmTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.confirmRect, confirmLabel, secondaryScale, iconR = 8f, gap = 6f) { icx, icy ->
+            when (confirmIcon) {
+                ConfirmIconKind.RESTART -> UiIcons.drawRestartIcon(shapes, icx, icy, GameUiPalette.ACCENT_DANGER, 0.72f)
+                ConfirmIconKind.HOME -> UiIcons.drawHomeIcon(shapes, icx, icy, GameUiPalette.ACCENT_DANGER, GameUiPalette.SURFACE_ELEVATED, 0.68f)
+                ConfirmIconKind.TRASH -> UiIcons.drawTrashIcon(shapes, icx, icy, GameUiPalette.ACCENT_DANGER, GameUiPalette.SURFACE_ELEVATED, 0.72f)
+            }
+        }
+        shapes.end()
+
+        batch.begin()
         GameUiPrimitives.drawCenteredText(batch, font, layout, title, card.x + card.w * 0.5f, m.titleY, titleScale, GameUiPalette.ACCENT_DANGER)
         GameUiPrimitives.drawCenteredText(batch, font, layout, body, card.x + card.w * 0.5f, m.bodyY, subScale, GameUiPalette.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, stayLabel, m.stayRect.x + m.stayRect.w * 0.5f, m.stayRect.y + m.stayRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, confirmLabel, m.confirmRect.x + m.confirmRect.w * 0.5f, m.confirmRect.y + m.confirmRect.h * 0.5f, secondaryScale, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, confirmLabel, confirmTextCx, m.confirmRect.y + m.confirmRect.h * 0.5f, secondaryScale, GameUiPalette.ACCENT_DANGER)
         batch.end()
     }
 
@@ -974,14 +1057,16 @@ class CrucibleUiOverlay(
         val scoreScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE_LARGE)
         val subScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.SUBTITLE)
         val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
-        val secondaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_SECONDARY)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, m.againRect, accent)
+        // Tier 1 icon-only Home button + Primary Replay CTA
         GameUiPrimitives.drawButtonFilled(shapes, m.menuRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
-        val endMenuTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.menuRect, "MAIN MENU", secondaryScale, iconR = 8.5f, gap = 7f) { icx, icy ->
-            UiIcons.drawHomeIcon(shapes, icx, icy, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.72f)
+        UiIcons.drawHomeIcon(shapes, m.menuRect.x + m.menuRect.w * 0.5f, m.menuRect.y + m.menuRect.h * 0.5f, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 1.02f)
+
+        GameUiPrimitives.drawButtonFilled(shapes, m.againRect, accent)
+        val againTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.againRect, "PLAY AGAIN", primaryScale, iconR = 8.5f, gap = 8f) { icx, icy ->
+            UiIcons.drawRestartIcon(shapes, icx, icy, GameUiPalette.BG_CANVAS, 0.80f)
         }
         shapes.end()
 
@@ -1011,8 +1096,7 @@ class CrucibleUiOverlay(
             GameUiPrimitives.drawCenteredText(batch, font, layout, "NEW BEST!", card.x + card.w * 0.5f, m.newBestY, primaryScale, GameUiPalette.ACCENT_WARN)
         }
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", m.againRect.x + m.againRect.w * 0.5f, m.againRect.y + m.againRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", endMenuTextCx, m.menuRect.y + m.menuRect.h * 0.5f, secondaryScale)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", againTextCx, m.againRect.y + m.againRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -1031,29 +1115,61 @@ class CrucibleUiOverlay(
         addTarget(m.tabClassic, UiAction.SwitchHighScoreTab(HighScoreTab.CLASSIC))
         addTarget(m.tabMedals, UiAction.SwitchHighScoreTab(HighScoreTab.MEDALS))
         addTarget(m.resetRect, UiAction.RequestResetScores)
-        addTarget(m.closeRect, UiAction.CloseSubModal)
+        addTarget(m.modalCloseX, UiAction.CloseSubModal)
 
-        GameUiPrimitives.enableAlphaBlend()
-        shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, m.tabModern, if (highScoreTab == HighScoreTab.MODERN) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawButtonFilled(shapes, m.tabClassic, if (highScoreTab == HighScoreTab.CLASSIC) GameUiPalette.ACCENT_WARN else GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawButtonFilled(shapes, m.tabMedals, if (highScoreTab == HighScoreTab.MEDALS) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawButtonFilled(shapes, m.resetRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawButtonFilled(shapes, m.closeRect, GameUiPalette.ACCENT_PRIMARY)
-        shapes.end()
-
-        batch.begin()
         val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE)
         val tabScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.TAB_LABEL)
         val rowScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.ROW_LABEL)
         val subScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.SUBTITLE)
         val medalScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MEDAL_ROW)
-        val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORES HALL", card.x + card.w * 0.5f, m.titleY, titleScale, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MODERN", m.tabModern.x + m.tabModern.w * 0.5f, m.tabModern.y + m.tabModern.h * 0.5f, tabScale, if (highScoreTab == HighScoreTab.MODERN) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLASSIC", m.tabClassic.x + m.tabClassic.w * 0.5f, m.tabClassic.y + m.tabClassic.h * 0.5f, tabScale, if (highScoreTab == HighScoreTab.CLASSIC) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MEDALS", m.tabMedals.x + m.tabMedals.w * 0.5f, m.tabMedals.y + m.tabMedals.h * 0.5f, tabScale, if (highScoreTab == HighScoreTab.MEDALS) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY)
+        val modBg = if (highScoreTab == HighScoreTab.MODERN) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED
+        val clsBg = if (highScoreTab == HighScoreTab.CLASSIC) GameUiPalette.ACCENT_WARN else GameUiPalette.SURFACE_ELEVATED
+        val medBg = if (highScoreTab == HighScoreTab.MEDALS) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.SURFACE_ELEVATED
+        val modFg = if (highScoreTab == HighScoreTab.MODERN) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY
+        val clsFg = if (highScoreTab == HighScoreTab.CLASSIC) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY
+        val medFg = if (highScoreTab == HighScoreTab.MEDALS) GameUiPalette.BG_CANVAS else GameUiPalette.TEXT_PRIMARY
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, m.modalCloseX, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        UiIcons.drawCloseIcon(shapes, m.modalCloseX.x + m.modalCloseX.w * 0.5f, m.modalCloseX.y + m.modalCloseX.h * 0.5f, GameUiPalette.TEXT_PRIMARY, 0.85f)
+
+        GameUiPrimitives.drawButtonFilled(shapes, m.tabModern, modBg)
+        GameUiPrimitives.drawButtonFilled(shapes, m.tabClassic, clsBg)
+        GameUiPrimitives.drawButtonFilled(shapes, m.tabMedals, medBg)
+        val modTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.tabModern, "MODERN", tabScale, iconR = 6.8f, gap = 4.5f) { icx, icy ->
+            UiIcons.drawModernTouchIcon(shapes, icx, icy, modFg, modBg, 0.62f)
+        }
+        val clsTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.tabClassic, "CLASSIC", tabScale, iconR = 6.8f, gap = 4.5f) { icx, icy ->
+            UiIcons.drawClassicBounceIcon(shapes, icx, icy, clsFg, 0.62f)
+        }
+        val medTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.tabMedals, "MEDALS", tabScale, iconR = 6.8f, gap = 4.5f) { icx, icy ->
+            UiIcons.drawMedalIcon(shapes, icx, icy, medFg, medBg, 0.62f)
+        }
+
+        GameUiPrimitives.drawButtonFilled(shapes, m.resetRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_DANGER)
+        val resetTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.resetRect, "RESET SCORES", tabScale, iconR = 7.5f, gap = 6f) { icx, icy ->
+            UiIcons.drawTrashIcon(shapes, icx, icy, GameUiPalette.ACCENT_DANGER, GameUiPalette.SURFACE_ELEVATED, 0.72f)
+        }
+
+        if (highScoreTab == HighScoreTab.MEDALS) {
+            var ly = m.medalStartY
+            for (idx in 0..8) {
+                val medal = saveData.timeAttackMedals.getOrElse(idx) { ParMedal.NONE }
+                if (medal != ParMedal.NONE) {
+                    UiIcons.drawMedalIcon(shapes, card.x + m.pad + 9f, ly, medalColor(medal), GameUiPalette.SURFACE_CARD, 0.54f)
+                }
+                ly -= m.medalRowStep
+            }
+        }
+        shapes.end()
+
+        batch.begin()
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORES", card.x + card.w * 0.5f, m.titleY, titleScale, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MODERN", modTextCx, m.tabModern.y + m.tabModern.h * 0.5f, tabScale, modFg)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLASSIC", clsTextCx, m.tabClassic.y + m.tabClassic.h * 0.5f, tabScale, clsFg)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MEDALS", medTextCx, m.tabMedals.y + m.tabMedals.h * 0.5f, tabScale, medFg)
 
         when (highScoreTab) {
             HighScoreTab.MODERN, HighScoreTab.CLASSIC -> {
@@ -1082,15 +1198,15 @@ class CrucibleUiOverlay(
                     } else {
                         "---"
                     }
-                    GameUiPrimitives.drawLeftText(batch, font, layout, label, card.x + m.pad + 6f, ly, medalScale)
-                    GameUiPrimitives.drawRightText(batch, font, layout, valStr, card.x + card.w - m.pad - 6f, ly, medalScale, GameUiPalette.ACCENT_WARN)
+                    val leftOffset = if (medal != ParMedal.NONE) 20f else 6f
+                    GameUiPrimitives.drawLeftText(batch, font, layout, label, card.x + m.pad + leftOffset, ly, medalScale)
+                    GameUiPrimitives.drawRightText(batch, font, layout, valStr, card.x + card.w - m.pad - 6f, ly, medalScale, medalColor(medal))
                     ly -= m.medalRowStep
                 }
             }
         }
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET SCORES", m.resetRect.x + m.resetRect.w * 0.5f, m.resetRect.y + m.resetRect.h * 0.5f, tabScale, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "DONE", m.closeRect.x + m.closeRect.w * 0.5f, m.closeRect.y + m.closeRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET SCORES", resetTextCx, m.resetRect.y + m.resetRect.h * 0.5f, tabScale, GameUiPalette.ACCENT_DANGER)
         batch.end()
     }
 
@@ -1116,7 +1232,6 @@ class CrucibleUiOverlay(
         addTarget(m.rAutoFire, UiAction.ToggleAutoFire)
         addTarget(m.rAutoClaim, UiAction.ToggleAutoClaim)
         addTarget(m.rLeftHud, UiAction.ToggleLeftHanded)
-        addTarget(m.closeRect, UiAction.CloseSubModal)
         addTarget(m.modalCloseX, UiAction.CloseSubModal)
 
         GameUiPrimitives.enableAlphaBlend()
@@ -1133,9 +1248,8 @@ class CrucibleUiOverlay(
         GameUiPrimitives.drawButtonFilled(shapes, m.rAutoFire, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, m.rAutoClaim, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, m.rLeftHud, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, m.closeRect, GameUiPalette.ACCENT_PRIMARY, null, 10f)
 
-        // Leading icons + pill toggle switches on boolean rows
+        // Leading icons + checkmark toggle switches / chevrons on all 10 setting rows
         val activeCol = GameUiPalette.ACCENT_PRIMARY
         val mutedCol = GameUiPalette.TEXT_SECONDARY
         UiIcons.drawSpeakerIcon(shapes, m.rSound.x + 24f, m.rSound.y + m.rSound.h * 0.5f, if (settings.soundEnabled) activeCol else mutedCol, !settings.soundEnabled, 0.85f)
@@ -1151,6 +1265,19 @@ class CrucibleUiOverlay(
         UiIcons.drawToggleSwitch(shapes, m.rReduced.x + m.rReduced.w - 14f, m.rReduced.y + m.rReduced.h * 0.5f, settings.reducedMotion)
 
         UiIcons.drawInfoIcon(shapes, m.rAbout.x + 24f, m.rAbout.y + m.rAbout.h * 0.5f, activeCol, GameUiPalette.SURFACE_ELEVATED, 0.82f)
+        UiIcons.drawRightChevronIcon(shapes, m.rAbout.x + m.rAbout.w - 22f, m.rAbout.y + m.rAbout.h * 0.5f, activeCol, 0.92f)
+
+        if (settings.defaultPreset == PresetMode.MODERN_TOUCH) {
+            UiIcons.drawModernTouchIcon(shapes, m.rPreset.x + 24f, m.rPreset.y + m.rPreset.h * 0.5f, activeCol, GameUiPalette.SURFACE_ELEVATED, 0.85f)
+        } else {
+            UiIcons.drawClassicBounceIcon(shapes, m.rPreset.x + 24f, m.rPreset.y + m.rPreset.h * 0.5f, GameUiPalette.ACCENT_WARN, 0.85f)
+        }
+
+        if (settings.controlScheme == ControlScheme.STICK) {
+            UiIcons.drawJoystickIcon(shapes, m.rScheme.x + 24f, m.rScheme.y + m.rScheme.h * 0.5f, activeCol, 0.85f)
+        } else {
+            UiIcons.drawDragTouchIcon(shapes, m.rScheme.x + 24f, m.rScheme.y + m.rScheme.h * 0.5f, GameUiPalette.ACCENT_WARN, 0.85f)
+        }
 
         UiIcons.drawReticleIcon(shapes, m.rAutoFire.x + 24f, m.rAutoFire.y + m.rAutoFire.h * 0.5f, if (settings.autoFireEnabled) activeCol else mutedCol, GameUiPalette.SURFACE_ELEVATED, !settings.autoFireEnabled, 0.85f)
         UiIcons.drawToggleSwitch(shapes, m.rAutoFire.x + m.rAutoFire.w - 14f, m.rAutoFire.y + m.rAutoFire.h * 0.5f, settings.autoFireEnabled)
@@ -1165,7 +1292,6 @@ class CrucibleUiOverlay(
         batch.begin()
         val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE)
         val headerScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.SUBTITLE)
-        val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", card.x + card.w * 0.5f, m.titleY, titleScale)
         GameUiPrimitives.drawLeftText(batch, font, layout, "AUDIO & ACCESSIBILITY", m.leftX, m.headerY, headerScale, GameUiPalette.ACCENT_PRIMARY)
@@ -1175,15 +1301,21 @@ class CrucibleUiOverlay(
         drawIconRowLabel(batch, font, m.rMusic, "Synth Music")
         drawIconRowLabel(batch, font, m.rHaptics, "Haptics")
         drawIconRowLabel(batch, font, m.rReduced, "Reduced Motion")
-        drawIconRowLabelWithValue(batch, font, m.rAbout, "About & Privacy", "OPEN", true)
+        drawIconRowLabel(batch, font, m.rAbout, "About & Privacy")
 
-        drawToggleRowText(batch, font, m.rPreset, "Default Preset", if (settings.defaultPreset == PresetMode.MODERN_TOUCH) "MODERN" else "CLASSIC", true)
-        drawToggleRowText(batch, font, m.rScheme, "Left Control", if (settings.controlScheme == ControlScheme.STICK) "STICK" else "DRAG", true)
+        drawIconRowLabelWithValue(
+            batch, font, m.rPreset, "Default Preset",
+            if (settings.defaultPreset == PresetMode.MODERN_TOUCH) "MODERN" else "CLASSIC",
+            if (settings.defaultPreset == PresetMode.MODERN_TOUCH) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.ACCENT_WARN,
+        )
+        drawIconRowLabelWithValue(
+            batch, font, m.rScheme, "Left Control",
+            if (settings.controlScheme == ControlScheme.STICK) "STICK" else "DRAG",
+            if (settings.controlScheme == ControlScheme.STICK) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.ACCENT_WARN,
+        )
         drawIconRowLabel(batch, font, m.rAutoFire, "Auto-Fire")
         drawIconRowLabel(batch, font, m.rAutoClaim, "Auto-Claim")
         drawIconRowLabel(batch, font, m.rLeftHud, "Left-Handed HUD")
-
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "DONE", m.closeRect.x + m.closeRect.w * 0.5f, m.closeRect.y + m.closeRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -1204,32 +1336,26 @@ class CrucibleUiOverlay(
         rect: RectBounds,
         label: String,
         value: String,
-        active: Boolean,
+        valueColor: Color,
     ) {
         val cy = rect.y + rect.h * 0.5f
         val rowScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.ROW_LABEL)
         GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + 48f, cy, rowScale, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawRightText(
-            batch, font, layout, value, rect.x + rect.w - 14f, cy, rowScale,
-            if (active) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
-        )
+        GameUiPrimitives.drawRightText(batch, font, layout, value, rect.x + rect.w - 14f, cy, rowScale, valueColor)
     }
 
-    private fun drawToggleRowText(
-        batch: SpriteBatch,
-        font: BitmapFont,
-        rect: RectBounds,
-        label: String,
-        value: String,
-        active: Boolean,
-    ) {
-        val cy = rect.y + rect.h * 0.5f
-        val rowScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.ROW_LABEL)
-        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + 12f, cy, rowScale, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawRightText(
-            batch, font, layout, value, rect.x + rect.w - 12f, cy, rowScale,
-            if (active) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
-        )
+    private fun medalColor(medal: ParMedal): Color = when (medal) {
+        ParMedal.GOLD -> GameUiPalette.MEDAL_GOLD
+        ParMedal.SILVER -> GameUiPalette.MEDAL_SILVER
+        ParMedal.BRONZE -> GameUiPalette.MEDAL_BRONZE
+        ParMedal.NONE -> GameUiPalette.ACCENT_WARN
+    }
+
+    private fun medalShortBadge(medal: ParMedal): String = when (medal) {
+        ParMedal.GOLD -> "G"
+        ParMedal.SILVER -> "S"
+        ParMedal.BRONZE -> "B"
+        ParMedal.NONE -> ""
     }
 
     private fun renderAboutModal(
@@ -1244,8 +1370,12 @@ class CrucibleUiOverlay(
 
         addTarget(m.privacyRect, UiAction.OpenPrivacyPolicy)
         addTarget(m.rateRect, UiAction.OpenRateApp)
-        addTarget(m.closeRect, UiAction.CloseSubModal)
         addTarget(m.modalCloseX, UiAction.CloseSubModal)
+
+        val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE)
+        val subScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.SUBTITLE)
+        val rowScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.ROW_LABEL)
+        val secondaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_SECONDARY)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -1256,15 +1386,15 @@ class CrucibleUiOverlay(
         )
         GameUiPrimitives.drawButtonFilled(shapes, m.privacyRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, m.rateRect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawButtonFilled(shapes, m.closeRect, GameUiPalette.ACCENT_PRIMARY)
+        val privacyTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.privacyRect, "PRIVACY POLICY", secondaryScale, iconR = 8f, gap = 7f) { icx, icy ->
+            UiIcons.drawShieldIcon(shapes, icx, icy, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.72f)
+        }
+        val rateTextCx = drawCenteredIconAndComputeTextCx(shapes, font, m.rateRect, "RATE APP", secondaryScale, iconR = 8f, gap = 7f) { icx, icy ->
+            UiIcons.drawStarIcon(shapes, icx, icy, GameUiPalette.ACCENT_WARN, muted = false, scale = 0.74f)
+        }
         shapes.end()
 
         batch.begin()
-        val titleScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.MODAL_TITLE)
-        val subScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.SUBTITLE)
-        val rowScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.ROW_LABEL)
-        val secondaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_SECONDARY)
-        val primaryScale = CrucibleTypography.totalScale(fontScaleFactor, CrucibleTypography.CTA_PRIMARY)
         val centerX = card.x + card.w * 0.5f
 
         sprites.happyPuppyLogo?.let { logo ->
@@ -1304,9 +1434,8 @@ class CrucibleUiOverlay(
             GameUiPalette.TEXT_PRIMARY,
         )
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", m.privacyRect.x + m.privacyRect.w * 0.5f, m.privacyRect.y + m.privacyRect.h * 0.5f, secondaryScale)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RATE APP", m.rateRect.x + m.rateRect.w * 0.5f, m.rateRect.y + m.rateRect.h * 0.5f, secondaryScale, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLOSE", m.closeRect.x + m.closeRect.w * 0.5f, m.closeRect.y + m.closeRect.h * 0.5f, primaryScale, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", privacyTextCx, m.privacyRect.y + m.privacyRect.h * 0.5f, secondaryScale)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RATE APP", rateTextCx, m.rateRect.y + m.rateRect.h * 0.5f, secondaryScale, GameUiPalette.ACCENT_WARN)
         batch.end()
     }
 
@@ -1337,7 +1466,7 @@ class CrucibleUiOverlay(
         val textW = measureTextWidth(font, text, scale)
         val totalW = iconR * 2f + gap + textW
         val iconCx = rect.x + (rect.w - totalW) * 0.5f + iconR
-        val iconCy = rect.y + rect.h * 0.5f
+        val iconCy = rect.y + rect.h * 0.5f - 1.5f
         drawIcon(iconCx, iconCy)
         return iconCx + iconR + gap + textW * 0.5f
     }

@@ -29,6 +29,10 @@ object GameUiPalette {
     val PIGMENT_RED: Color = Color.valueOf("F43F5E")
     val PIGMENT_GREEN: Color = Color.valueOf("34D399")
     val PIGMENT_BLUE: Color = Color.valueOf("38BDF8")
+
+    val MEDAL_GOLD: Color = Color.valueOf("FBBF24")
+    val MEDAL_SILVER: Color = Color.valueOf("CBD5E1")
+    val MEDAL_BRONZE: Color = Color.valueOf("D97706")
 }
 
 object GameUiPrimitives {
