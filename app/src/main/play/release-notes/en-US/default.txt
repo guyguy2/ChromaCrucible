@@ -1,6 +1,5 @@
-Initial release of Chroma Crucible (1.0.0):
-- 8 looping multi-tier Realms of Aetheris with live RGB ChromaRevealShader repainting and Malakor's Zenith boss finale
-- Modern Touch (1.0x) and Classic Bounce (1.5x) difficulty presets
-- 7-slot Upgrade Bar, 1-tap Tincta SWOOP, Chromatic Harvest Bonus Waves, and Sanctuary Lab Mastery Seals
-- Par Medal Time-Attack, 3-Realm Alchemist Sprint, Left-Handed HUD, and local High Scores Hall
-- 100% offline and ad-free
+What's new in Chroma Crucible 1.0.6:
+- Redesigned all 4 Realm biomes and the Title Sanctum with seamless 16-bit layered backgrounds
+- Added 4-plane parallax scrolling with animated biome landmarks (rotating clockwork cogs, glowing fen wisps, cavern light shafts, levitating spire monoliths) and ambient depth motes
+- Added animated Title screen parallax, counter-rotating astrolabe rings, and sculpted terrain strata
+- Honors Reduced Motion settings by freezing autonomous drift and animations

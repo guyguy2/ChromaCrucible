@@ -8,10 +8,15 @@ class CrucibleSprites : Disposable {
     val happyPuppyLogo: Texture? = loadOptional("images/happy_puppy_logo.png", Texture.TextureFilter.Linear)
 
     val bgTitleSanctum: Texture = loadRequired("sprites/bg_title_sanctum.png", Texture.TextureFilter.Nearest)
+    val bgTitleMid: Texture = loadRequired("sprites/bg_title_mid.png", Texture.TextureFilter.Nearest)
     val bgRealmSpire: Texture = loadRequired("sprites/bg_realm_spire.png", Texture.TextureFilter.Nearest)
     val bgRealmFen: Texture = loadRequired("sprites/bg_realm_fen.png", Texture.TextureFilter.Nearest)
     val bgRealmCavern: Texture = loadRequired("sprites/bg_realm_cavern.png", Texture.TextureFilter.Nearest)
     val bgRealmClockwork: Texture = loadRequired("sprites/bg_realm_clockwork.png", Texture.TextureFilter.Nearest)
+    val bgMidSpire: Texture = loadRequired("sprites/bg_mid_spire.png", Texture.TextureFilter.Nearest)
+    val bgMidFen: Texture = loadRequired("sprites/bg_mid_fen.png", Texture.TextureFilter.Nearest)
+    val bgMidCavern: Texture = loadRequired("sprites/bg_mid_cavern.png", Texture.TextureFilter.Nearest)
+    val bgMidClockwork: Texture = loadRequired("sprites/bg_mid_clockwork.png", Texture.TextureFilter.Nearest)
 
     val orbAlembic: Texture = loadRequired("sprites/orb_alembic.png", Texture.TextureFilter.Nearest)
     val orbHoverAura: Texture = loadRequired("sprites/orb_hover_aura.png", Texture.TextureFilter.Nearest)
@@ -34,10 +39,15 @@ class CrucibleSprites : Disposable {
     private val allTextures = listOfNotNull(
         happyPuppyLogo,
         bgTitleSanctum,
+        bgTitleMid,
         bgRealmSpire,
         bgRealmFen,
         bgRealmCavern,
         bgRealmClockwork,
+        bgMidSpire,
+        bgMidFen,
+        bgMidCavern,
+        bgMidClockwork,
         orbAlembic,
         orbHoverAura,
         familiarTincta,
@@ -62,6 +72,14 @@ class CrucibleSprites : Disposable {
         "bg_realm_cavern" -> bgRealmCavern
         "bg_realm_clockwork" -> bgRealmClockwork
         else -> bgTitleSanctum
+    }
+
+    fun midBackdropForKey(key: String): Texture = when (key) {
+        "bg_realm_spire" -> bgMidSpire
+        "bg_realm_fen" -> bgMidFen
+        "bg_realm_cavern" -> bgMidCavern
+        "bg_realm_clockwork" -> bgMidClockwork
+        else -> bgTitleMid
     }
 
     private fun loadRequired(path: String, filter: Texture.TextureFilter): Texture {

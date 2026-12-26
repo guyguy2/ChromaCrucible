@@ -6,7 +6,11 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.happypuppy.chromacrucible.platform.PlatformBridge
+import com.happypuppy.chromacrucible.render.BackdropParallax
 import com.happypuppy.chromacrucible.render.CrucibleSprites
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import com.happypuppy.chromacrucible.sim.ControlScheme
 import com.happypuppy.chromacrucible.sim.CrucibleEngine
 import com.happypuppy.chromacrucible.sim.CrucibleSaveData
@@ -116,7 +120,7 @@ class CrucibleUiOverlay(
 
         if (route == ScreenRoute.SPLASH) {
             if (splash.isRevealingUnderlying && engine.phase == GamePhase.READY) {
-                renderTitleBackdropAndScreen(batch, shapes, font, frame, saveData)
+                renderTitleBackdropAndScreen(batch, shapes, font, frame, saveData, animTime, reducedMotion)
                 targets.clear()
             }
             renderSplash(batch, shapes, font, frame, splash)
@@ -128,7 +132,7 @@ class CrucibleUiOverlay(
             route == ScreenRoute.CONFIRM_RESET_SCORES || route == ScreenRoute.SETTINGS || route == ScreenRoute.ABOUT
         ) {
             if (engine.phase == GamePhase.READY) {
-                renderTitleBackdropAndScreen(batch, shapes, font, frame, saveData)
+                renderTitleBackdropAndScreen(batch, shapes, font, frame, saveData, animTime, reducedMotion)
             } else {
                 renderGameplayHud(batch, shapes, font, frame, engine, geo, settings, animTime, reducedMotion, registerHudPause)
             }
@@ -246,23 +250,70 @@ class CrucibleUiOverlay(
         font: BitmapFont,
         frame: UiViewportFrame,
         saveData: CrucibleSaveData,
+        animTime: Float,
+        reducedMotion: Boolean,
     ) {
         val hasResume = saveData.campaignResume != null
         val t = ModalLayoutCalculator.title(frame, hasResume)
 
-        // Cover-aspect title backdrop
+        // 1. Seamlessly scrolling far celestial sanctum sky
         batch.begin()
         val bg = sprites.bgTitleSanctum
-        val scale = max(frame.worldW / bg.width.toFloat(), frame.worldH / bg.height.toFloat())
-        val dw = bg.width * scale
-        val dh = bg.height * scale
-        batch.setColor(1f, 1f, 1f, 0.92f)
-        batch.draw(bg, frame.leftX + (frame.worldW - dw) * 0.5f, frame.bottomY + (frame.worldH - dh) * 0.5f, dw, dh)
+        val farScale = max(frame.worldW / bg.width.toFloat(), frame.worldH / bg.height.toFloat())
+        val farW = bg.width * farScale
+        val farH = bg.height * farScale
+        val farOff = BackdropParallax.computeLayerOffset(
+            unwrappedCameraX = 0f,
+            tileWidth = farW,
+            parallaxFactor = 0f,
+            animTime = animTime,
+            ambientDriftSpeed = BackdropParallax.TITLE_FAR_DRIFT_SPEED,
+            reducedMotion = reducedMotion,
+        )
+        batch.setColor(1f, 1f, 1f, 0.96f)
+        var fx = frame.leftX + farOff
+        val fy = frame.bottomY + (frame.worldH - farH) * 0.5f
+        while (fx < frame.leftX + frame.worldW) {
+            batch.draw(bg, fx, fy, farW, farH)
+            fx += farW
+        }
+        batch.setColor(1f, 1f, 1f, 1f)
+        batch.end()
+
+        // 2. Animated celestial astrolabe rings & rising prismatic motes behind midground
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        renderTitleAstrolabeAndMotes(shapes, frame, animTime, reducedMotion)
+        shapes.end()
+
+        // 3. Faster scrolling midground sanctuary islets + levitating hero emblems & title
+        batch.begin()
+        val midBg = sprites.bgTitleMid
+        val midScale = max(frame.worldW / midBg.width.toFloat(), frame.worldH / midBg.height.toFloat())
+        val midW = midBg.width * midScale
+        val midH = midBg.height * midScale
+        val midOff = BackdropParallax.computeLayerOffset(
+            unwrappedCameraX = 0f,
+            tileWidth = midW,
+            parallaxFactor = 0f,
+            animTime = animTime,
+            ambientDriftSpeed = BackdropParallax.TITLE_MID_DRIFT_SPEED,
+            reducedMotion = reducedMotion,
+        )
+        batch.setColor(1f, 1f, 1f, 0.90f)
+        var mx = frame.leftX + midOff
+        val my = frame.bottomY + (frame.worldH - midH) * 0.5f
+        while (mx < frame.leftX + frame.worldW) {
+            batch.draw(midBg, mx, my, midW, midH)
+            mx += midW
+        }
         batch.setColor(1f, 1f, 1f, 1f)
 
-        // Hero Emblem + Title
-        batch.draw(sprites.orbAlembic, frame.centerX - t.orbSize - 10f, t.orbY, t.orbSize, t.orbSize)
-        batch.draw(sprites.crucibleVessel, frame.centerX + 12f, t.vesselY, t.vesselSize, t.vesselSize)
+        // Hero Emblem + Title (subtle sinusoidal levitation bob when reduced motion is off)
+        val orbBob = if (reducedMotion) 0f else sin(animTime * 2.1f) * 3.5f
+        val vesselBob = if (reducedMotion) 0f else sin(animTime * 2.1f + 1.4f) * 3.0f
+        batch.draw(sprites.orbAlembic, frame.centerX - t.orbSize - 10f, t.orbY + orbBob, t.orbSize, t.orbSize)
+        batch.draw(sprites.crucibleVessel, frame.centerX + 12f, t.vesselY + vesselBob, t.vesselSize, t.vesselSize)
 
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
@@ -350,6 +401,104 @@ class CrucibleUiOverlay(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", setTextCx, t.settingsRect.y + t.settingsRect.h * 0.5f, secondaryCtaScale, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "ABOUT", aboutTextCx, t.aboutRect.y + t.aboutRect.h * 0.5f, secondaryCtaScale, GameUiPalette.TEXT_PRIMARY)
         batch.end()
+    }
+
+    private fun renderTitleAstrolabeAndMotes(
+        shapes: ShapeRenderer,
+        frame: UiViewportFrame,
+        animTime: Float,
+        reducedMotion: Boolean,
+    ) {
+        val cx = frame.centerX
+        val cy = frame.centerY + 8f
+        val outerR = minOf(frame.worldW, frame.worldH) * 0.44f
+        val innerR = outerR * 0.78f
+        val outerPhase = BackdropParallax.computeAnimatedPhase(animTime, 0.14f, 0.25f, reducedMotion)
+        val innerPhase = BackdropParallax.computeAnimatedPhase(animTime, -0.22f, 1.10f, reducedMotion)
+
+        // Subtle counter-rotating brass & cyan alchemical astrolabe rings framing the sanctum
+        drawAstrolabeRing(shapes, cx, cy, outerR, 2.2f, outerPhase, GameUiPalette.ACCENT_WARN, 0.22f, 4)
+        drawAstrolabeRing(shapes, cx, cy, innerR, 1.6f, innerPhase, GameUiPalette.ACCENT_PRIMARY, 0.18f, 3)
+
+        // Orbiting prismatic node pips on outer astrolabe ring
+        for (i in 0 until 4) {
+            val a = outerPhase + i * (PI.toFloat() * 0.5f)
+            val px = cx + cos(a) * outerR
+            val py = cy + sin(a) * outerR
+            val col = when (i) {
+                0 -> GameUiPalette.PIGMENT_RED
+                1 -> GameUiPalette.PIGMENT_GREEN
+                2 -> GameUiPalette.PIGMENT_BLUE
+                else -> GameUiPalette.ACCENT_WARN
+            }
+            shapes.setColor(col.r, col.g, col.b, 0.22f)
+            shapes.circle(px, py, 8.5f, 12)
+            shapes.setColor(col.r, col.g, col.b, 0.72f)
+            shapes.circle(px, py, 3.6f, 10)
+        }
+
+        // Gently rising prismatic alchemical motes across the title sky
+        val spanW = frame.worldW + 60f
+        val minY = frame.bottomY + 24f
+        val maxY = frame.bottomY + frame.worldH - 24f
+        for (i in 0 until BackdropParallax.TITLE_MOTE_COUNT) {
+            val mx = frame.leftX - 30f + BackdropParallax.computeMoteLocalX(
+                index = i,
+                spanWidth = spanW,
+                unwrappedCameraX = 0f,
+                animTime = animTime,
+                parallaxFactor = 0f,
+                reducedMotion = reducedMotion,
+            )
+            val my = BackdropParallax.computeMoteY(i, minY, maxY, animTime, reducedMotion)
+            val r = BackdropParallax.moteRadius(i)
+            val alpha = BackdropParallax.moteAlpha(i, animTime, reducedMotion)
+            val col = when (i % 4) {
+                0 -> GameUiPalette.ACCENT_PRIMARY
+                1 -> GameUiPalette.ACCENT_WARN
+                2 -> GameUiPalette.ACCENT_VIOLET
+                else -> GameUiPalette.ACCENT_SUCCESS
+            }
+            shapes.setColor(col.r, col.g, col.b, alpha * 0.45f)
+            shapes.circle(mx, my, r * 2.2f, 8)
+            shapes.setColor(col.r, col.g, col.b, alpha * 1.15f)
+            shapes.circle(mx, my, r, 8)
+        }
+    }
+
+    private fun drawAstrolabeRing(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        thickness: Float,
+        phaseRad: Float,
+        color: Color,
+        alpha: Float,
+        arcCount: Int,
+    ) {
+        val rIn = radius - thickness * 0.5f
+        val rOut = radius + thickness * 0.5f
+        val sector = (2.0 * PI / arcCount).toFloat()
+        val arcSpan = sector * 0.68f
+        val segs = 12
+        val step = arcSpan / segs
+        shapes.setColor(color.r, color.g, color.b, alpha)
+        for (k in 0 until arcCount) {
+            val start = phaseRad + k * sector
+            var a0 = start
+            var c0 = cos(a0)
+            var s0 = sin(a0)
+            for (s in 1..segs) {
+                val a1 = start + s * step
+                val c1 = cos(a1)
+                val s1 = sin(a1)
+                shapes.triangle(cx + c0 * rIn, cy + s0 * rIn, cx + c0 * rOut, cy + s0 * rOut, cx + c1 * rOut, cy + s1 * rOut)
+                shapes.triangle(cx + c0 * rIn, cy + s0 * rIn, cx + c1 * rOut, cy + s1 * rOut, cx + c1 * rIn, cy + s1 * rIn)
+                c0 = c1
+                s0 = s1
+            }
+        }
     }
 
     private fun renderGameplayHud(
